@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FinGames · Retos diarios en familia</title>
+<meta name="description" content="Puzles diarios para competir con tu familia y amigos. Un reto nuevo cada día.">
+<link rel="icon" href="assets/icon.png">
+<style>
+:root{--ink:#2E3140;--muted:#6B7080;--bg:#F7F7FB;--line:#ECEEF3;--brand:#7450D2}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--brand)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+header{padding:20px 0}
+header .wrap{display:flex;align-items:center;gap:10px;font-weight:700}
+header img{width:32px;height:32px;border-radius:8px}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:40px 0 64px}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.08;margin:0 0 16px;letter-spacing:-.02em}
+h1 span{color:var(--brand)}
+.lead{font-size:20px;color:var(--muted);margin:0 0 28px;max-width:30em}
+.cta{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:600}
+.soon{display:block;margin-top:10px;font-size:14px;color:var(--muted)}
+.phones{display:flex;justify-content:center}
+.phones img{width:46%;border-radius:28px;box-shadow:0 24px 48px rgba(46,49,64,.18);border:6px solid #fff}
+.phones img+img{margin-left:-12%;margin-top:60px}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding-bottom:64px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
+.card b{display:block;font-size:18px;margin-bottom:6px}
+.card p{margin:0;color:var(--muted)}
+.dot{width:36px;height:36px;border-radius:10px;background:#EEE8FB;color:var(--brand);display:grid;place-items:center;font-size:18px;margin-bottom:12px}
+.support{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;margin-bottom:48px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.support h2{margin:0 0 4px;font-size:22px}
+.support p{margin:0;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color:var(--muted)}
+footer a{color:var(--muted);margin-right:16px}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding-top:16px}.features{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><img src="assets/icon.png" alt="">FinGames</div></header>
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Un reto al día.<br><span>Para toda la familia.</span></h1>
+      <p class="lead">Puzles diarios cortos para jugar a la vez que tus amigos y familia. Comparad tiempos, mantened la racha y ved quién gana cada día.</p>
+      <a class="cta" href="mailto:hello+fingames@finboard.me">Escríbenos</a>
+      <span class="soon">Pronto en App Store y Google Play.</span>
+    </div>
+    <div class="phones">
+      <img src="assets/04-home.png" alt="Pantalla de inicio de FinGames">
+      <img src="assets/07-game.png" alt="Partida en FinGames">
+    </div>
+  </section>
+  <section class="features">
+    <div class="card"><div class="dot">◆</div><b>Un puzle nuevo cada día</b><p>El mismo reto para todos, así la competición es justa.</p></div>
+    <div class="card"><div class="dot">●</div><b>Grupos privados</b><p>Invita a los tuyos con un código y mirad el ranking del día.</p></div>
+    <div class="card"><div class="dot">▲</div><b>Sin anuncios</b><p>Sin publicidad ni seguimiento. Solo jugar.</p></div>
+  </section>
+  <section class="support">
+    <div><h2>Soporte</h2><p>¿Dudas, errores o sugerencias? Te respondemos por correo.</p></div>
+    <a href="mailto:hello+fingames@finboard.me">hello+fingames@finboard.me</a>
+  </section>
+</main>
+<footer><div class="wrap"><a href="privacidad">Privacidad</a><a href="borrar-cuenta">Borrar cuenta</a>© 2026 FinBoard</div></footer>
+</body>
+</html>
