@@ -4,7 +4,7 @@ title: Privacidad · FinGames
 
 ## Política de privacidad de FinGames
 
-*Última actualización: 5 de diciembre de 2026*
+*Última actualización: 25 de diciembre de 2026*
 
 FinGames es una app de puzles diarios publicada por FinBoard. Esta política explica qué datos tratamos y por qué.
 
@@ -16,6 +16,8 @@ FinGames es una app de puzles diarios publicada por FinBoard. Esta política exp
 - tus resultados (tiempo, errores, puzle jugado) y los grupos a los que perteneces.
 
 Usamos estos datos solo para que la app funcione: guardar tu progreso, mostrar rankings dentro de tus grupos y gestionar invitaciones.
+
+**Versión web.** Si juegas en el navegador, guardamos en él tu sesión y la partida a medias para que puedas seguir donde la dejaste. No usamos cookies de publicidad ni de seguimiento.
 
 **Lo que no hacemos.** No mostramos publicidad, no vendemos datos, no hacemos seguimiento entre apps ni usamos herramientas de analítica de terceros.
 
