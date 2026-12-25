@@ -23,6 +23,7 @@ const GAMES = {
 
 let me = null;          // { id, alias, admin }
 let results = [];       // resultados de la cuenta, de todos los juegos
+let unsaved = [];       // resultados sin subir que el navegador no ha dejado guardar
 let leave = null;       // limpieza de la pantalla actual
 
 // Utilidades ------------------------------------------------------------------
@@ -59,7 +60,8 @@ const icons = {
 const store = {
   key: k => `fingames.${me.id}.${k}`,
   get(k) { try { return JSON.parse(localStorage.getItem(this.key(k))); } catch { return null; } },
-  set(k, v) { try { v === null ? localStorage.removeItem(this.key(k)) : localStorage.setItem(this.key(k), JSON.stringify(v)); } catch { /* sin espacio */ } },
+  /** false si el navegador no deja guardar (p. ej. sin espacio). */
+  set(k, v) { try { v === null ? localStorage.removeItem(this.key(k)) : localStorage.setItem(this.key(k), JSON.stringify(v)); return true; } catch { return false; } },
 };
 
 /** Número del puzzle de hoy en la hora local: el #1 es el 1 de diciembre de 2026. */
@@ -156,40 +158,50 @@ function errorScreen(retry) {
 }
 
 async function logOut() {
-  if (me && store.get('pending')?.length && !confirm('Tienes resultados sin subir. Se subirán cuando vuelvas a entrar en este navegador. ¿Cerrar sesión?')) return;
+  if (me && pending().length && !confirm('Tienes resultados sin subir. Se subirán cuando vuelvas a entrar en este navegador. ¿Cerrar sesión?')) return;
   await api.signOut();
-  me = null; results = [];
+  me = null; results = []; unsaved = [];
   history.replaceState(null, '', location.pathname);
   loginScreen();
 }
 
 // Resultados ------------------------------------------------------------------
 
+const pending = () => [...(store.get('pending') || []), ...unsaved];
+
 async function loadResults() {
-  const rows = await api.select('results', {
-    select: 'game,number,seconds,hints,undos,attempts,solved,mistakes', user_id: `eq.${me.id}`, order: 'number.desc', limit: 1000,
-  });
+  const rows = [], limit = 1000; // lo máximo que devuelve Supabase de una vez
+  for (let page; !page || page.length === limit;) {
+    page = await api.select('results', {
+      select: 'game,number,seconds,hints,undos,attempts,solved,mistakes', user_id: `eq.${me.id}`, order: 'number.desc,game.asc', limit, offset: rows.length,
+    });
+    rows.push(...page);
+  }
   const have = new Set(rows.map(r => r.game + r.number));
-  results = [...rows, ...(store.get('pending') || []).filter(r => !have.has(r.game + r.number))];
+  results = [...rows, ...pending().filter(r => !have.has(r.game + r.number))];
 }
 
 /** Sube lo pendiente. Si ya había un resultado de ese día (jugado en la app), manda el que ya estaba. */
 async function upload() {
-  const pending = store.get('pending') || [];
-  if (!pending.length) return;
-  await api.insert('results', pending.map(r => ({ ...r, user_id: me.id })), 'ignore');
-  const sent = new Set(pending.map(r => r.game + r.number));
-  store.set('pending', (store.get('pending') || []).filter(r => !sent.has(r.game + r.number)));
+  const waiting = pending();
+  if (!waiting.length) return;
+  await api.insert('results', waiting.map(r => ({ ...r, user_id: me.id })), 'ignore');
+  const sent = new Set(waiting.map(r => r.game + r.number)), left = r => !sent.has(r.game + r.number);
+  store.set('pending', (store.get('pending') || []).filter(left));
+  unsaved = unsaved.filter(left);
   api.rpc('sync_my_medals').catch(() => {});
   await loadResults();
 }
 
 async function finish(result) {
+  let safe = true;
   if (!resultOf(result.game, result.number)) {
     results.push(result);
-    store.set('pending', [...(store.get('pending') || []), result]);
+    safe = store.set('pending', [...(store.get('pending') || []), result]);
+    if (!safe) unsaved.push(result);
   }
-  store.set(`progress.${result.game}`, null);
+  // Sin sitio para el resultado se conserva la partida: al recargar se vuelve a terminar desde ella.
+  if (safe) store.set(`progress.${result.game}`, null);
   resultScreen(result.game, result.number, true);
 }
 
@@ -282,7 +294,9 @@ async function gameScreen(id) {
     done: extra => {
       const s = Math.max(1, seconds());
       leave?.(); leave = null;
-      finish({ game: id, number, seconds: s, hints: 0, undos: 0, attempts: null, solved: true, mistakes: 0, ...extra });
+      const result = { game: id, number, seconds: s, hints: 0, undos: 0, attempts: null, solved: true, mistakes: 0, ...extra };
+      finish(result);
+      return result;
     },
   };
   const game = id === 'regal' ? new Regal.RegalGame(puzzle, saved) : new Vault.VaultGame(puzzle, words, saved);
@@ -307,7 +321,10 @@ async function gameScreen(id) {
 
 function regalView(game, ctx) {
   const n = game.size;
-  const cells = game.marks.map((_, i) => h('button', { type: 'button', role: 'gridcell', class: `cell c${game.puzzle.regions[Math.floor(i / n)][i % n]}`, tabindex: i ? -1 : 0 }));
+  const region = i => game.puzzle.regions[Math.floor(i / n)][i % n];
+  // Una línea separa los colores, para quien no los distingue bien.
+  const edges = i => (i >= n && region(i) !== region(i - n) ? ' edge-top' : '') + (i % n && region(i) !== region(i - 1) ? ' edge-left' : '');
+  const cells = game.marks.map((_, i) => h('button', { type: 'button', role: 'gridcell', class: `cell c${region(i)}${edges(i)}`, tabindex: i ? -1 : 0 }));
   const board = h('div', { class: `board n${n}`, role: 'grid', 'aria-label': 'Tablero de Regal' },
     Array.from({ length: n }, (_, r) => h('div', { role: 'row', class: 'row' }, cells.slice(r * n, r * n + n))));
   const message = h('p', { class: 'message', 'aria-live': 'polite' });
@@ -322,8 +339,7 @@ function regalView(game, ctx) {
       el.classList.toggle('bad', bad.has(i));
       el.classList.toggle('target', !bad.has(i) && !!e?.targets.has(i));
       el.classList.toggle('because', !bad.has(i) && !!e?.because.has(i) && !e.targets.has(i));
-      const region = game.puzzle.regions[Math.floor(i / n)][i % n] + 1;
-      el.setAttribute('aria-label', `Fila ${Math.floor(i / n) + 1}, columna ${i % n + 1}, color ${region}: ${['vacía', 'X', 'corona'][mark]}`);
+      el.setAttribute('aria-label', `Fila ${Math.floor(i / n) + 1}, columna ${i % n + 1}, color ${region(i) + 1}: ${['vacía', 'X', 'corona'][mark]}`);
     });
     message.textContent = e?.message || why;
     message.classList.toggle('error', !e && !!why);
@@ -421,16 +437,18 @@ function vaultView(game, ctx) {
   function changed() {
     paint();
     if (!game.finished) return ctx.save();
-    store.set('grid', { number: ctx.number, grid: game.grid });
-    ctx.done({ attempts: game.attempts, solved: game.solved });
+    const r = ctx.done({ attempts: game.attempts, solved: game.solved });
+    store.set('grid', { number: r.number, seconds: r.seconds, attempts: r.attempts, grid: game.grid });
   }
   const onKey = e => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    if (e.key === 'Enter') { if (e.target.closest?.('a, .round')) return; e.preventDefault(); if (!e.repeat) enter(); }
+    if (e.key === 'Enter') { if (e.target.closest?.('a, .round, .key')) return; e.preventDefault(); if (!e.repeat) enter(); }
     else if (e.key === 'Backspace') { e.preventDefault(); del(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { game.select(Math.min(Vault.LENGTH - 1, Math.max(0, game.cursor + (e.key === 'ArrowLeft' ? -1 : 1)))); paint(); }
     else if ([...e.key].length === 1) type(e.key);
   };
+  // Pulsar una tecla de la pantalla no le da el foco: así Intro sigue enviando la palabra.
+  keyboard.addEventListener('mousedown', e => e.preventDefault());
   document.addEventListener('keydown', onKey);
   paint();
   return {
@@ -477,14 +495,14 @@ function resultScreen(id, number, fresh = false) {
     try { await upload(); }
     catch {
       if (!here) return;
-      sync.replaceChildren('Tu resultado está guardado en este navegador, pero aún no se ha subido. ',
+      sync.replaceChildren(unsaved.length ? 'Tu resultado aún no se ha subido. No cierres esta pestaña. ' : 'Tu resultado está guardado en este navegador, pero aún no se ha subido. ',
         h('button', { type: 'button', class: 'textlink', onclick: () => resultScreen(id, number, fresh) }, 'Reintentar'));
       return;
     }
     if (!here) return;
     // Ya se había jugado hoy en la app: se enseña ese, que es el que cuenta.
     const saved = resultOf(id, number);
-    if (fresh && saved && (saved.seconds !== r.seconds || saved.attempts !== r.attempts)) return resultScreen(id, number);
+    if (fresh && saved && (['seconds', 'attempts', 'hints', 'undos', 'mistakes', 'solved'].some(k => saved[k] !== r[k]))) return resultScreen(id, number);
     showRanking(ranking, id, number, () => here);
   })();
 }
@@ -525,7 +543,8 @@ async function shareText(id, r) {
     marca: id === 'vault' ? `${attemptsText(r.attempts)} · ${clock(r.seconds)}` : clock(r.seconds),
     limpio: isClean(r) ? ' ✦' : '',
     extras: [days > 1 && `🔥 Racha ${days}`, r.hints > 0 && `💡 ${r.hints}`, r.undos > 0 && `↩️ ${r.undos}`].filter(Boolean).join(' · '),
-    rejilla: id === 'vault' && saved?.number === r.number ? saved.grid.split('/').map(row => [...row].map(s => ['⚪', '🩷', '🔵'][s]).join('')).join('\n') : '',
+    // Solo la rejilla de esta misma partida: el resultado puede venir de la app.
+    rejilla: id === 'vault' && saved?.number === r.number && saved.seconds === r.seconds && saved.attempts === r.attempts ? saved.grid.split('/').map(row => [...row].map(s => ['⚪', '🩷', '🔵'][s]).join('')).join('\n') : '',
     ios: 'https://fingames.finboard.me/ios', android: 'https://fingames.finboard.me/android',
   };
   return (templates[key] || SHARE[key]).replaceAll('\\n', '\n').replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m).replace(/\n{3,}/g, '\n\n').trim();

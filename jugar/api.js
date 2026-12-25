@@ -40,9 +40,7 @@ export async function signIn(provider) {
 
 async function token(grant, body) {
   const t = await send(`auth/v1/token?grant_type=${grant}`, { method: 'POST', body });
-  const s = { access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000, user: t.user.id };
-  setSession(s);
-  return s;
+  return { access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000, user: t.user.id };
 }
 
 /** Vuelta de Google o Apple. Devuelve un mensaje de error, o '' si todo va bien o no había vuelta. */
@@ -55,7 +53,7 @@ export async function finishSignIn() {
   sessionStorage.removeItem(VERIFIER);
   if (failed === 'access_denied') return '';
   if (failed || !verifier) return 'No se ha podido iniciar sesión. Inténtalo otra vez.';
-  try { await token('pkce', { auth_code: code, code_verifier: verifier }); return ''; }
+  try { setSession(await token('pkce', { auth_code: code, code_verifier: verifier })); return ''; }
   catch { return 'No se ha podido iniciar sesión. Inténtalo otra vez.'; }
 }
 
@@ -73,12 +71,18 @@ async function accessToken() {
     const s = session();
     if (!s) throw new ApiError(401, 'sin sesión');
     if (fresh(s)) return s.access;
-    try { return (await token('refresh_token', { refresh_token: s.refresh })).access; }
+    // Si mientras tanto se ha cerrado o cambiado la sesión, la respuesta ya no vale.
+    const same = () => session()?.refresh === s.refresh;
+    let renewed;
+    try { renewed = await token('refresh_token', { refresh_token: s.refresh }); }
     catch (e) {
       if (e.status !== 400 && e.status !== 401) throw e;
-      setSession(null);
+      if (same()) setSession(null);
       throw new ApiError(401, 'sin sesión');
     }
+    if (!same()) throw new ApiError(401, 'sin sesión');
+    setSession(renewed);
+    return renewed.access;
   };
   return navigator.locks ? navigator.locks.request('fingames.refresh', renew) : renew();
 }
