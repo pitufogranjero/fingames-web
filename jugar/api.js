@@ -93,4 +93,12 @@ export const select = async (table, query) => send(`rest/v1/${table}?${new URLSe
 export const insert = async (table, body, resolution) => send(`rest/v1/${table}`, {
   method: 'POST', body, token: await accessToken(), prefer: `return=minimal${resolution ? `,resolution=${resolution}-duplicates` : ''}`,
 });
+/** Inserta y devuelve la fila guardada. */
+export const create = async (table, body, select) => (await send(`rest/v1/${table}?${new URLSearchParams({ select })}`, { method: 'POST', body, token: await accessToken(), prefer: 'return=representation' }))[0];
+export const update = async (table, body, query) => send(`rest/v1/${table}?${new URLSearchParams(query)}`, { method: 'PATCH', body, token: await accessToken(), prefer: 'return=minimal' });
+/** Sin filtro no borra nada: siempre hay que decir qué filas. */
+export const remove = async (table, query) => {
+  if (!Object.keys(query).length) throw new Error('falta el filtro');
+  return send(`rest/v1/${table}?${new URLSearchParams(query)}`, { method: 'DELETE', token: await accessToken(), prefer: 'return=minimal' });
+};
 export const rpc = async (name, params = {}) => send(`rest/v1/rpc/${name}`, { method: 'POST', body: params, token: await accessToken() });
