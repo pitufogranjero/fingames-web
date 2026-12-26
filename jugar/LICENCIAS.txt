@@ -2,3 +2,6 @@ palabras-es.txt (palabras de 5 letras que Vault acepta como intento) deriva del 
 de español de LibreOffice, versión 2.8, del proyecto RLA-ES (Santiago Bosio y colaboradores):
 https://github.com/sbosio/rla-es
 Se usa y se distribuye bajo la Mozilla Public License 1.1: https://www.mozilla.org/MPL/1.1/
+
+nunito.woff2 es la letra Nunito, de The Nunito Project Authors (https://github.com/googlefonts/nunito),
+bajo la SIL Open Font License 1.1 (nunito-OFL.txt).
