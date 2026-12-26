@@ -24,7 +24,7 @@ export function sudokuView(game, ctx) {
   const keypad = h('div', { class: 'keypad' }, nums);
 
   function paint() {
-    const s = game.selected, bad = game.conflicts, near = new Set(s === null ? [] : peers[s]);
+    const s = game.selected, bad = ctx.showConflicts ? game.conflicts : new Set(), near = new Set(s === null ? [] : peers[s]);
     cells.forEach((el, i) => {
       const v = game.values[i], noted = digits.filter(d => game.notes[i] >> (d - 1) & 1);
       const look = i === s ? 'on' : bad.has(i) ? 'bad' : s !== null && v && v === game.values[s] ? 'same' : near.has(i) ? 'related' : '';

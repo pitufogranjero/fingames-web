@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { SeededRandom, generate, solutions, evidence, fromCalendar, RegalGame, EMPTY, CROSS, CROWN } from '../jugar/regal.js';
 import { VaultGame, evaluate, normalize } from '../jugar/vault.js';
 import * as Sudoku from '../jugar/sudoku.js';
+import { parseCode, mergeMessages, react } from '../jugar/grupos.js';
+import { weeks, playedDays, nextGoal, medalCounts } from '../jugar/ajustes.js';
 
 test('semillas iguales que en iOS y Android', () => {
   assert.equal(SeededRandom.seed('regal', 12), 181417890720334444n);
@@ -112,4 +114,32 @@ test('Sextet: las pistas corrigen y apuntan, pero nunca escriben la buena', () =
     if (g.notes[g.selected]) assert.ok(g.notes[g.selected] >> (p.solution[g.selected] - 1) & 1);
   }
   assert.equal(g.hints, 41);
+});
+
+test('código de invitación: suelto, enlace o mensaje entero', () => {
+  assert.equal(parseCode('  AB12cd34 '), 'ab12cd34');
+  assert.equal(parseCode('https://fingames.app/i/abc123?x=1'), 'abc123');
+  assert.equal(parseCode('Únete a mi grupo «Familia 2» en fingames\n3. Pega este código: 7F3K9Q2A'), '7f3k9q2a');
+  for (const bad of ['', 'abc', 'hola a todos', 'ab-12']) assert.equal(parseCode(bad), null);
+});
+
+test('chat: mezclar páginas y reacciones', () => {
+  const m = id => ({ id, reactions: [] });
+  // El 4 se ha borrado: está dentro del tramo nuevo y no viene. El 1, más antiguo, se conserva.
+  assert.deepEqual(mergeMessages([m(5), m(4), m(3), m(1)], [m(6), m(5), m(3)], 3).map(x => x.id), [6, 5, 3, 1]);
+  assert.deepEqual(mergeMessages([m(5)], []), []);
+  const once = react(m(1), '🔥');
+  assert.deepEqual(once.reactions, [{ emoji: '🔥', count: 1, mine: true }]);
+  assert.deepEqual(react(once, '🔥').reactions, []);
+  assert.deepEqual(react({ id: 1, reactions: [{ emoji: '👑', count: 2, mine: false }] }, '👑').reactions, [{ emoji: '👑', count: 3, mine: true }]);
+});
+
+test('calendario y medallas', () => {
+  const w = weeks(26); // 26 de diciembre de 2026: sábado
+  assert.deepEqual(w[0], [null, 1, 2, 3, 4, 5, 6]);
+  assert.equal(w.at(-1).at(-1), 26); assert.equal(w.at(-1).length, 6);
+  assert.equal(weeks(400).flat().filter(Boolean).length, 140);
+  assert.deepEqual(playedDays([{ number: 1, solved: true }, { number: 1, solved: false }]), { 1: { plays: 2, solved: 1 } });
+  assert.equal(nextGoal(7), 14); assert.equal(nextGoal(365), 400);
+  assert.deepEqual(medalCounts([{ kind: 'weekly_winner' }, { kind: 'weekly_winner' }, { kind: 'streak_7' }], 14, 10), { weekly_winner: 2, streak_7: 1, streak_14: 1, days_10: 1 });
 });

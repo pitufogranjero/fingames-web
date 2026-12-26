@@ -4,7 +4,9 @@ import * as Regal from './regal.js';
 import * as Vault from './vault.js';
 import * as Sudoku from './sudoku.js';
 import { sudokuView } from './sudoku-vista.js';
-import { h, svg, button, clock, tip } from './ui.js';
+import { h, svg, button, clock, tip, glyph, avatar, share, COLORS } from './ui.js';
+import { groupsScreen, groupScreen, chatScreen, myGroups } from './grupos.js';
+import { settingsScreen, medalsScreen, aboutScreen } from './ajustes.js';
 
 const root = document.getElementById('app');
 // En el orden en que se desbloquean en las apps. `columns`: lo que lee de daily_calendar; `puzzle` devuelve null si ese día no hay.
@@ -94,19 +96,33 @@ function streak(number, game) {
   while (days.has(d)) { n++; d--; }
   return n;
 }
-function maxStreak(game) {
+function maxStreak(game) { // sin juego: la de cualquiera
   let best = 0, run = 0, prev = NaN;
-  for (const d of [...new Set(results.filter(r => r.solved && r.game === game).map(r => r.number))].sort((a, b) => a - b)) {
+  for (const d of [...new Set(results.filter(r => r.solved && (!game || r.game === game)).map(r => r.number))].sort((a, b) => a - b)) {
     run = d === prev + 1 ? run + 1 : 1; prev = d; best = Math.max(best, run);
   }
   return best;
 }
 
+let visits = 0;
 function show(...nodes) {
   leave?.(); leave = null;
-  root.replaceChildren(...nodes.flat());
+  root.replaceChildren(...nodes.flat().filter(Boolean));
   scrollTo(0, 0);
 }
+/** Lo que necesitan las pantallas de grupos.js y ajustes.js. */
+const app = {
+  get me() { return me; }, get results() { return results; }, store, show, today, streak, maxStreak,
+  go: route => go(route),
+  onLeave: f => { leave = f; },
+  /** Devuelve una función que dice si se sigue en esta visita a la pantalla. */
+  visit: () => { const v = visits; return () => v === visits; },
+  error: (e, retry) => (e?.status === 401 ? loginScreen() : errorScreen(retry)),
+  webGames: () => Object.keys(GAMES),
+  template: (key, vars) => fill(key, vars),
+  logOut: () => logOut(),
+  forget: () => forget(),
+};
 const go = route => { if (location.hash === route) render(); else location.hash = route; };
 
 // Cuenta ----------------------------------------------------------------------
@@ -131,6 +147,13 @@ function aliasScreen() {
   const input = h('input', { id: 'alias', maxlength: 20, autocomplete: 'nickname', autocapitalize: 'off', spellcheck: 'false' });
   const error = h('p', { class: 'error', role: 'alert' });
   const save = h('button', { class: 'btn primary wide' }, 'Guardar');
+  let color = 0;
+  const face = h('div', { class: 'center' }), draw = () => face.replaceChildren(avatar(input.value.trim() || '?', color, 'huge'));
+  const swatches = Array.from({ length: COLORS }, (_, i) => h('button', {
+    type: 'button', class: `swatch c${i}`, 'aria-label': `Color ${i + 1}`, 'aria-pressed': String(!i),
+    onclick: () => { color = i; swatches.forEach((el, k) => el.setAttribute('aria-pressed', String(k === i))); draw(); },
+  }));
+  input.addEventListener('input', draw); draw();
   show(h('form', {
     class: 'panel narrow center',
     onsubmit: async e => {
@@ -138,13 +161,14 @@ function aliasScreen() {
       const alias = input.value.trim();
       if (!/^[\p{L}\p{M}\p{N}_.-]{3,20}$/u.test(alias)) { error.textContent = 'De 3 a 20 letras, números, «_», «.» o «-», sin espacios.'; return; }
       save.disabled = true;
-      try { await api.insert('profiles', { id: api.session().user, alias, avatar: 0 }); await start(); }
+      try { await api.insert('profiles', { id: api.session().user, alias, avatar: color }); await start(); }
       catch (x) {
         save.disabled = false;
         error.textContent = x.status === 409 ? 'Ese alias ya está cogido.' : 'No se ha podido guardar. Inténtalo otra vez.';
       }
     },
-  }, h('h1', {}, 'Elige tu alias'), h('label', { for: 'alias', class: 'muted' }, 'Es lo que verán tus amigos en los rankings.'), input, error, save,
+  }, face, h('h1', {}, 'Elige tu alias'), h('label', { for: 'alias', class: 'muted' }, 'Es lo que verán tus amigos en los rankings.'), input,
+  h('div', { class: 'swatches' }, swatches), error, save,
   button('Cerrar sesión', logOut, 'link')));
   input.focus();
 }
@@ -168,7 +192,13 @@ function errorScreen(retry) {
 async function logOut() {
   if (me && pending().length && !confirm('Tienes resultados sin subir. Se subirán cuando vuelvas a entrar en este navegador. ¿Cerrar sesión?')) return;
   await api.signOut();
+  forget();
+}
+/** Deja la web como recién abierta, sin nadie dentro. */
+function forget() {
+  leave?.(); leave = null; // antes de quitar la cuenta: la partida abierta aún se guarda con ella
   me = null; results = []; unsaved = [];
+  visits++;
   history.replaceState(null, '', location.pathname);
   loginScreen();
 }
@@ -217,12 +247,15 @@ async function finish(result) {
 
 function homeScreen() {
   const number = today(), days = streak(number);
-  const date = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
   const left = h('b', {}, untilMidnight());
   show(
     h('header', { class: 'top' },
-      h('div', {}, h('p', { class: 'small muted date' }, date), h('h1', { class: 'logo' }, 'fingames')),
-      h('span', { class: 'pill', title: 'Días seguidos jugando' }, `🔥 ${days}`)),
+      h('div', { class: 'grow' }, h('p', { class: 'small muted date' }, date), h('h1', { class: 'logo' }, 'fingames')),
+      h('a', { class: 'pill flame', href: '#medallas', 'aria-label': `Medallero. ${days === 1 ? '1 día seguido' : `${days} días seguidos`}` }, glyph('flame'), String(days)),
+      h('a', { class: 'round', href: '#info', 'aria-label': 'Cómo funciona fingames' }, '?'),
+      h('a', { class: 'round', href: '#ajustes', 'aria-label': 'Ajustes' }, glyph('person'))),
+    h('a', { class: 'btn groups', href: '#grupos' }, glyph('people'), 'Tus grupos'),
     h('h2', { class: 'label' }, 'Puzzles de hoy'),
     Object.entries(GAMES).map(([id, g]) => {
       const r = resultOf(id, number), saved = store.get(`progress.${id}`)?.number === number;
@@ -233,11 +266,7 @@ function homeScreen() {
           ? [h('b', {}, id === 'vault' ? attemptsText(r.attempts) : clock(r.seconds)), h('span', { class: 'small muted' }, r.solved ? `Hecho${isClean(r) ? ' ✦' : ''}` : 'Mañana otra')]
           : h('span', { class: 'play' }, saved ? 'Continuar' : 'Jugar')));
     }),
-    h('p', { class: 'next' }, h('span', { class: 'muted' }, 'Nuevos puzzles en'), left),
-    h('p', { class: 'center small muted' }, `${me.alias} · `,
-      me.admin && [h('a', { href: '#accesos' }, 'Accesos'), ' · '],
-      h('button', { type: 'button', class: 'textlink', onclick: logOut }, 'Cerrar sesión'), ' · ',
-      h('a', { href: '../privacidad' }, 'Privacidad')));
+    h('p', { class: 'next' }, h('span', { class: 'muted' }, 'Nuevos puzzles en'), left));
   const t = setInterval(() => { if (today() !== number) homeScreen(); else left.textContent = untilMidnight(); }, 1000);
   leave = () => clearInterval(t);
 }
@@ -298,6 +327,7 @@ async function gameScreen(id) {
   const time = h('span', { class: 'pill', role: 'timer' }, clock(seconds()));
   const ctx = {
     number,
+    showConflicts: store.get('showConflicts') !== false,
     save: () => store.set(`progress.${id}`, { number, seconds: seconds(), ...game.snapshot() }),
     done: extra => {
       const s = Math.max(1, seconds());
@@ -309,7 +339,7 @@ async function gameScreen(id) {
   };
   const [game, view] = GAMES[id].play(puzzle, saved, ctx);
   show(
-    h('header', { class: 'bar' }, h('a', { href: '#', class: 'round', 'aria-label': 'Volver' }, '‹'), time,
+    h('header', { class: 'bar' }, h('a', { href: '#', class: 'round', 'aria-label': 'Volver' }, glyph('back')), time,
       h('button', { type: 'button', class: 'round', 'aria-label': 'Cómo se juega', onclick: () => howTo(id) }, '?')),
     h('h1', { class: 'center' }, GAMES[id].name, ' ', h('i', {}, `#${number}`)), view.node);
   view.ready?.();
@@ -337,7 +367,7 @@ function regalView(game, ctx) {
   const shown = [];
 
   function paint() {
-    const { cells: bad, message: why } = game.conflicts, e = game.evidence;
+    const { cells: bad, message: why } = ctx.showConflicts ? game.conflicts : { cells: new Set(), message: '' }, e = game.evidence;
     cells.forEach((el, i) => {
       const mark = game.marks[i];
       if (shown[i] !== mark) { shown[i] = mark; el.replaceChildren(...(mark === Regal.CROWN ? [crown()] : mark === Regal.CROSS ? [cross()] : [])); }
@@ -471,16 +501,10 @@ function resultScreen(id, number, fresh = false) {
   const ranking = h('section', { class: 'panel ranking', hidden: true });
   const word = h('p', { class: 'muted' });
   const left = h('span', {}, untilMidnight());
-  const share = button('Compartir', async () => {
-    const text = await shareText(id, r);
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text });
-      else { await navigator.clipboard.writeText(text); share.textContent = 'Copiado'; setTimeout(() => { share.textContent = 'Compartir'; }, 2000); }
-    } catch (e) { if (e.name !== 'AbortError') share.textContent = 'No se ha podido compartir'; }
-  }, 'primary wide');
+  const shareButton = button('Compartir', async () => share(shareButton, await shareText(id, r)), 'primary wide');
   const tile = (value, label) => h('div', { class: 'tile' }, h('b', {}, value), h('span', { class: 'small muted' }, label));
   show(
-    h('header', { class: 'bar' }, h('a', { href: '#', class: 'round', 'aria-label': 'Volver' }, '‹')),
+    h('header', { class: 'bar' }, h('a', { href: '#', class: 'round', 'aria-label': 'Volver' }, glyph('back'))),
     h('section', { class: 'result center' },
       h('span', { class: 'gameicon big' }, icons[id]()),
       h('h1', {}, id === 'vault' ? (r.solved ? `¡Abierta en ${attemptsText(r.attempts)}!` : 'Hoy no se ha abierto') : `Resuelto en ${clock(r.seconds)}`),
@@ -488,7 +512,7 @@ function resultScreen(id, number, fresh = false) {
       word,
       h('div', { class: 'tiles' }, tile(mine.length, 'Jugadas'), tile(solved.length ? clock(Math.min(...solved.map(x => x.seconds))) : '–', 'Mejor'),
         tile(streak(number), 'Racha'), tile(maxStreak(id), 'Racha máx.')),
-      sync, ranking, share, h('p', { class: 'small muted' }, `Siguiente ${g.name} en `, left)));
+      sync, ranking, shareButton, h('p', { class: 'small muted' }, `Siguiente ${g.name} en `, left)));
   let here = true;
   const t = setInterval(() => { if (today() !== number) go('#'); else left.textContent = untilMidnight(); }, 1000);
   leave = () => { here = false; clearInterval(t); };
@@ -513,7 +537,7 @@ function resultScreen(id, number, fresh = false) {
 async function showRanking(box, game_id, puzzle, here) {
   const [everyone, friends] = await Promise.all([
     api.rpc('world_ranking', { game_id, puzzle }).catch(() => []),
-    api.select('groups', { select: 'id' }).then(gs => Promise.all(gs.map(g => api.rpc('group_leaderboard', { gid: g.id, game_id, puzzle }).catch(() => [])))).then(x => x.flat()).catch(() => []),
+    myGroups(me.id).then(gs => Promise.all(gs.map(g => api.rpc('group_leaderboard', { gid: g.id, game_id, puzzle }).catch(() => [])))).then(x => x.flat()).catch(() => []),
   ]);
   if (!here() || (!everyone.length && !friends.length)) return;
   // La misma persona puede estar en varios de tus grupos. Primero quien lo ha resuelto, luego intentos y tiempo.
@@ -524,7 +548,7 @@ async function showRanking(box, game_id, puzzle, here) {
     h('div', { class: 'ranking-head' }, h('h2', { class: 'label' }, 'Ranking de hoy'), unique.length > 0 && ['Amigos', 'Todos'].map((label, i) =>
       h('button', { type: 'button', class: 'tab', 'aria-pressed': String(all === !!i), onclick: () => { all = !!i; paint(); } }, label))),
     h('ol', {}, (all ? everyone : unique).map((e, i) => h('li', { class: e.user_id === me.id ? 'me' : '' },
-      h('span', { class: 'pos' }, i + 1), h('span', { class: `avatar c${Math.abs(e.avatar || 0) % 9}` }, (e.alias || '?')[0].toUpperCase()),
+      h('span', { class: 'pos' }, i + 1), avatar(e.alias, e.avatar, ''),
       h('span', { class: 'grow name' }, e.user_id === me.id ? `${e.alias} (tú)` : e.alias),
       e.attempts !== null ? h('span', { class: e.attempts ? 'muted' : 'error' }, attemptsText(e.attempts)) : !e.solved && h('span', { class: 'error' }, '✗'),
       h('b', {}, clock(e.seconds)), e.penalty > 0 && h('span', { class: 'small muted' }, `+${e.penalty} s`)))));
@@ -534,9 +558,14 @@ async function showRanking(box, game_id, puzzle, here) {
 
 const SHARE = {
   resultado_ganado: '{juego} #{numero} {emoji} {marca}{limpio}\n{extras}\n\n{rejilla}\n\n¿Me ganas? 😏\nDescarga fingames y demuéstralo:\n📲 iPhone: {ios}\n🤖 Android: {android}',
+  invitacion_grupo: 'Únete a mi grupo «{grupo}» en fingames y nos picamos cada día con el ranking 🏆\n1. Descarga la app (gratis):\n   📲 iPhone: {ios}\n   🤖 Android: {android}\n2. Entra con tu cuenta y ve a «Tus grupos» › «Unirme».\n3. Pega este código: {codigo}',
   resultado_perdido: '{juego} #{numero} {emoji} {marca}\n{extras}\n\n{rejilla}\n\nHoy se me ha atragantado. ¿Puedes tú con el #{numero}?\nDescarga fingames y pruébalo:\n📲 iPhone: {ios}\n🤖 Android: {android}',
 };
 const templates = {};
+function fill(key, vars) {
+  const all = { ...vars, ios: 'https://fingames.finboard.me/ios', android: 'https://fingames.finboard.me/android' };
+  return (templates[key] || SHARE[key]).replaceAll('\\n', '\n').replace(/\{(\w+)\}/g, (m, k) => all[k] ?? m).replace(/\n{3,}/g, '\n\n').trim();
+}
 /** Mismas plantillas que las apps (tabla share_templates). Nunca letras ni tablero. */
 async function shareText(id, r) {
   const key = r.solved ? 'resultado_ganado' : 'resultado_perdido';
@@ -548,9 +577,8 @@ async function shareText(id, r) {
     extras: [days > 1 && `🔥 Racha ${days}`, r.hints > 0 && `💡 ${r.hints}`, r.undos > 0 && `↩️ ${r.undos}`].filter(Boolean).join(' · '),
     // Solo la rejilla de esta misma partida: el resultado puede venir de la app.
     rejilla: id === 'vault' && saved?.number === r.number && saved.seconds === r.seconds && saved.attempts === r.attempts ? saved.grid.split('/').map(row => [...row].map(s => ['⚪', '🩷', '🔵'][s]).join('')).join('\n') : '',
-    ios: 'https://fingames.finboard.me/ios', android: 'https://fingames.finboard.me/android',
   };
-  return (templates[key] || SHARE[key]).replaceAll('\\n', '\n').replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m).replace(/\n{3,}/g, '\n\n').trim();
+  return fill(key, vars);
 }
 
 // Accesos (solo administrador) ------------------------------------------------
@@ -575,7 +603,7 @@ async function accessScreen() {
     });
     return h('li', { 'data-find': `${u.alias} ${u.email || ''}`.toLowerCase() }, h('label', {}, h('span', { class: 'grow name' }, h('b', {}, u.alias), h('span', { class: 'small muted' }, u.email || 'sin correo')), check));
   });
-  show(h('header', { class: 'bar' }, h('a', { href: '#', class: 'round', 'aria-label': 'Volver' }, '‹')),
+  show(h('header', { class: 'bar' }, h('a', { href: '#ajustes', class: 'round', 'aria-label': 'Volver' }, glyph('back'))),
     h('h1', {}, 'Acceso a la web'), h('p', { class: 'muted' }, 'Marca quién puede jugar en la web. Tú entras siempre por ser administrador.'),
     h('input', { type: 'search', placeholder: 'Buscar por alias o correo', 'aria-label': 'Buscar', oninput: e => items.forEach(li => { li.hidden = !li.dataset.find.includes(e.target.value.trim().toLowerCase()); }) }),
     error, h('ul', { class: 'panel users' }, items));
@@ -586,9 +614,16 @@ async function accessScreen() {
 function render() {
   document.querySelector('dialog[open]')?.close();
   if (!me) return;
-  const id = location.hash.slice(1);
+  visits++;
+  const [id, part] = location.hash.slice(1).split('/');
   if (Object.hasOwn(GAMES, id)) gameScreen(id);
   else if (id === 'accesos' && me.admin) accessScreen();
+  else if (id === 'grupos') groupsScreen(app);
+  else if (id === 'grupo' && part) groupScreen(app, part);
+  else if (id === 'chat' && part) chatScreen(app, part);
+  else if (id === 'ajustes') settingsScreen(app);
+  else if (id === 'medallas') medalsScreen(app);
+  else if (id === 'info') aboutScreen(app);
   else homeScreen();
 }
 
@@ -596,9 +631,9 @@ async function start() {
   const s = api.session();
   if (!s) return loginScreen();
   try {
-    const [[profile], admin] = await Promise.all([api.select('profiles', { select: 'alias', id: `eq.${s.user}` }), api.rpc('is_admin')]);
+    const [[profile], admin] = await Promise.all([api.select('profiles', { select: 'alias,avatar', id: `eq.${s.user}` }), api.rpc('is_admin')]);
     if (!profile) return aliasScreen();
-    me = { id: s.user, alias: profile.alias, admin };
+    me = { id: s.user, alias: profile.alias, avatar: profile.avatar, admin };
     if (!admin && !(await api.select('web_access', { select: 'user_id', user_id: `eq.${s.user}` })).length) { noAccessScreen(); me = null; return; }
     await loadResults();
   } catch (e) {
