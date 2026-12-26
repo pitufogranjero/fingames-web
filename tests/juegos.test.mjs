@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SeededRandom, generate, solutions, evidence, fromCalendar, RegalGame, EMPTY, CROSS, CROWN } from '../jugar/regal.js';
 import { VaultGame, evaluate, normalize } from '../jugar/vault.js';
+import * as Sudoku from '../jugar/sudoku.js';
 
 test('semillas iguales que en iOS y Android', () => {
   assert.equal(SeededRandom.seed('regal', 12), 181417890720334444n);
@@ -73,4 +74,42 @@ test('Vault: escribir, errores, ganar y perder', () => {
   const lost = new VaultGame('guapo', dict);
   for (const w of ['salto', 'pecho', 'nieve', 'pasta', 'burro', 'perro']) assert.ok(write(lost, w));
   assert.ok(lost.finished && !lost.solved); assert.equal(lost.attempts, 0);
+});
+
+const SEXTET = '020400400003230504504031300005005010', SOLVED = '123456456123231564564231312645645312';
+
+test('Sextet: códigos válidos, solución única y choques', () => {
+  const p = Sudoku.fromCode(SEXTET, 6);
+  assert.equal(p.solution.join(''), SOLVED);
+  for (const bad of [null, '', '1'.repeat(36), '0'.repeat(36), SEXTET.replace('5', '7'), SEXTET + '0']) assert.equal(Sudoku.fromCode(bad, 6), null);
+  assert.deepEqual([...Sudoku.conflicts(6, [1, 0, 0, 1, ...Array(32).fill(0)])], [0, 3]);
+  assert.deepEqual([...Sudoku.conflicts(6, [1, 0, 0, 0, 0, 0, 0, 1, ...Array(28).fill(0)])].sort(), [0, 7]); // mismo bloque
+});
+
+test('Sextet: cifras, notas, deshacer, guardar y resolver', () => {
+  const p = Sudoku.fromCode(SEXTET, 6), g = new Sudoku.SudokuGame(p);
+  g.select(1); g.enter(5); assert.equal(g.values[1], 2); // las de partida no se tocan
+  g.select(2); g.notesMode = true; g.enter(1); g.enter(3); assert.equal(g.notes[2], 0b101);
+  g.notesMode = false; g.select(0); g.enter(1);
+  assert.equal(g.notes[2], 0b100); // poner el 1 borra esa nota en las casillas que lo ven
+  g.undo(); assert.equal(g.values[0], 0); assert.equal(g.notes[2], 0b101); assert.equal(g.undos, 1);
+  g.enter(1); g.enter(1); assert.equal(g.values[0], 0);
+  const again = new Sudoku.SudokuGame(p, JSON.parse(JSON.stringify(g.snapshot())));
+  assert.deepEqual([again.values, again.notes, again.undos], [g.values, g.notes, 1]);
+  assert.deepEqual(new Sudoku.SudokuGame(p, { ...g.snapshot(), values: Array(36).fill(1) }).values, p.givens);
+  again.reset(); assert.deepEqual(again.values, p.givens); again.undo(); assert.equal(again.notes[2], 0b100);
+  p.solution.forEach((d, i) => { if (!again.isGiven(i)) { again.select(i); again.enter(d); } });
+  assert.ok(again.solved);
+});
+
+test('Sextet: las pistas corrigen y apuntan, pero nunca escriben la buena', () => {
+  const p = Sudoku.fromCode(SEXTET, 6), g = new Sudoku.SudokuGame(p);
+  g.select(0); g.enter(6); g.hint();
+  assert.equal(g.values[0], 0); assert.match(g.message, /no va aquí/);
+  for (let i = 0; i < 40; i++) {
+    g.hint(); assert.ok(g.message);
+    assert.deepEqual(g.values, p.givens);
+    if (g.notes[g.selected]) assert.ok(g.notes[g.selected] >> (p.solution[g.selected] - 1) & 1);
+  }
+  assert.equal(g.hints, 41);
 });

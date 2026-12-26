@@ -1,23 +1,44 @@
-// FinGames en la web: Regal y Vault del día, con la misma cuenta, resultados y rankings que las apps.
+// FinGames en la web: los juegos del día, con la misma cuenta, resultados y rankings que las apps.
 import * as api from './api.js';
 import * as Regal from './regal.js';
 import * as Vault from './vault.js';
+import * as Sudoku from './sudoku.js';
+import { sudokuView } from './sudoku-vista.js';
+import { h, svg, button, clock, tip } from './ui.js';
 
 const root = document.getElementById('app');
+// En el orden en que se desbloquean en las apps. `columns`: lo que lee de daily_calendar; `puzzle` devuelve null si ese día no hay.
 const GAMES = {
   regal: {
-    name: 'Regal', emoji: '👑', detail: 'Una corona por fila, columna y color',
+    name: 'Regal', emoji: '👑', columns: 'regal_seed,regal_size',
+    puzzle: day => Regal.fromCalendar(day.regal_seed, day.regal_size),
+    play: (puzzle, saved, ctx) => { const game = new Regal.RegalGame(puzzle, saved); return [game, regalView(game, ctx)]; },
+    detail: 'Una corona por fila, columna y color',
     how: ['Pon una corona en cada fila, en cada columna y en cada color.',
       'Dos coronas nunca se tocan, ni siquiera en diagonal.',
       'Pulsa una vez para marcar una X y dos veces para poner la corona. Arrastra para marcar varias X seguidas.',
       'Cada tablero tiene una única solución y se llega solo con lógica. Cada pista suma 10 segundos en el ranking.'],
   },
   vault: {
-    name: 'Vault', emoji: '🔐', detail: 'Abre la caja con la palabra de 5 letras',
+    name: 'Vault', emoji: '🔐', columns: 'vault_word', dictionary: true,
+    puzzle: day => (Vault.isWellFormed(day.vault_word) ? day.vault_word : null),
+    play: (puzzle, saved, ctx) => { const game = new Vault.VaultGame(puzzle, dictionary, saved); return [game, vaultView(game, ctx)]; },
+    detail: 'Abre la caja con la palabra de 5 letras',
     how: ['Adivina la palabra de 5 letras en 6 intentos.',
       'Lila: la letra está en su sitio. Rosa: está en la palabra, pero en otro sitio. Gris: no está.',
       'Las tildes no cuentan y la Ñ es una letra más. Puedes escribir con el teclado del ordenador.',
       'La palabra es la misma para todo el mundo y cambia cada día a medianoche.'],
+  },
+  sextet: {
+    name: 'Sextet', emoji: '🔢', columns: 'sextet_code',
+    puzzle: day => Sudoku.fromCode(day.sextet_code, 6),
+    play: (puzzle, saved, ctx) => { const game = new Sudoku.SudokuGame(puzzle, saved); return [game, sudokuView(game, ctx)]; },
+    detail: 'Del 1 al 6 sin repetir, en un tablero mini',
+    how: ['Pon del 1 al 6 en cada fila, en cada columna y en cada bloque, sin repetir.',
+      'Elige una casilla y luego una cifra. Si repites una cifra, se marca en rojo.',
+      '¿Dudas? Activa Notas y apunta en pequeño las cifras posibles. Se borran solas al poner la buena.',
+      'Con el teclado del ordenador: flechas para moverte, del 1 al 6 para poner la cifra y N para las notas.',
+      'Cada tablero tiene una única solución y se llega solo con lógica. Cada pista suma 15 segundos en el ranking.'],
   },
 };
 
@@ -28,21 +49,6 @@ let leave = null;       // limpieza de la pantalla actual
 
 // Utilidades ------------------------------------------------------------------
 
-function h(tag, props = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (v === null || v === undefined || v === false) continue;
-    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v === true ? '' : v);
-  }
-  el.append(...children.flat(2).filter(c => c !== null && c !== undefined && c !== false));
-  return el;
-}
-function svg(viewBox, inner, cls = '') {
-  const t = document.createElement('template');
-  t.innerHTML = `<svg viewBox="${viewBox}" class="${cls}" aria-hidden="true">${inner}</svg>`; // solo dibujos fijos de este fichero
-  return t.content.firstChild;
-}
 const CROWN = '<path d="M12 33 31 50 50 21 69 50 88 33 79 79H21Z" fill="#F5C23A" stroke="#B9860A" stroke-width="5" stroke-linejoin="round"/><circle cx="50" cy="21" r="6.5" fill="#F0567F"/>';
 const crown = () => svg('0 0 100 100', CROWN, 'crown');
 const cross = () => svg('0 0 100 100', '<path d="M12 12 88 88M88 12 12 88" stroke="#6B7080" stroke-width="16" stroke-linecap="round"/>', 'cross');
@@ -55,6 +61,10 @@ const icons = {
   },
   vault: () => svg('0 0 100 100', `<circle cx="50" cy="50" r="49" fill="#7450D2"/><circle cx="50" cy="50" r="31" fill="none" stroke="#fff" stroke-width="6"/>${
     Array.from({ length: 8 }, (_, i) => `<path d="M50 22v9" stroke="#fff" stroke-width="5" stroke-linecap="round" transform="rotate(${i * 45} 50 50)"/>`).join('')}<circle cx="50" cy="50" r="9" fill="#E0567F"/>`, 'icon'),
+  sextet: () => svg('0 0 99 99', `<rect y="13" width="99" height="73" rx="21" fill="#fff" opacity=".92"/>${[3, 6, 1, 5, 2, 4].map((d, i) => {
+    const x = i % 3 * 33 + 16.5, y = 32 + Math.floor(i / 3) * 35;
+    return `<rect x="${x - 14}" y="${y - 14}" width="28" height="28" rx="7" fill="${i === 1 ? '#7450D2' : '#F6F4FB'}"/><text x="${x}" y="${y + 7}" font-size="19" font-weight="900" text-anchor="middle" fill="${i === 1 ? '#fff' : '#2E3140'}">${d}</text>`;
+  }).join('')}`, 'icon'),
 };
 
 const store = {
@@ -73,7 +83,6 @@ function untilMidnight() {
   const s = Math.max(0, Math.floor((next - now) / 1000));
   return [s / 3600, s % 3600 / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
 }
-const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const resultOf = (game, number) => results.find(r => r.game === game && r.number === number);
 const isClean = r => r.solved && !r.hints && !r.undos && !r.mistakes;
 const attemptsText = a => `${a || '✗'}/${Vault.MAX_ATTEMPTS}`;
@@ -98,7 +107,6 @@ function show(...nodes) {
   root.replaceChildren(...nodes.flat());
   scrollTo(0, 0);
 }
-const button = (label, onclick, cls = '', props = {}) => h('button', { type: 'button', class: `btn ${cls}`, onclick, ...props }, label);
 const go = route => { if (location.hash === route) render(); else location.hash = route; };
 
 // Cuenta ----------------------------------------------------------------------
@@ -248,7 +256,7 @@ let puzzles = {}, dictionary = null;
 
 async function puzzleOfDay(number) {
   if (!puzzles[number]) {
-    const [row] = await api.select('daily_calendar', { select: 'regal_seed,regal_size,vault_word', number: `eq.${number}` });
+    const [row] = await api.select('daily_calendar', { select: Object.values(GAMES).map(g => g.columns).join(), number: `eq.${number}` });
     puzzles[number] = row || {};
   }
   return puzzles[number];
@@ -266,10 +274,10 @@ async function gameScreen(id) {
   const number = today(), route = location.hash;
   if (resultOf(id, number)) return resultScreen(id, number);
   show(h('p', { class: 'center muted' }, 'Preparando el reto de hoy…'));
-  let day, words;
+  let day;
   try {
     // Por si se ha jugado en el móvil mientras esta pestaña estaba abierta.
-    [day, words] = await Promise.all([puzzleOfDay(number), id === 'vault' ? loadDictionary() : null, loadResults()]);
+    [day] = await Promise.all([puzzleOfDay(number), GAMES[id].dictionary ? loadDictionary() : null, loadResults()]);
   } catch (e) {
     if (location.hash === route) e.status === 401 ? loginScreen() : errorScreen(render);
     return;
@@ -278,7 +286,7 @@ async function gameScreen(id) {
   if (resultOf(id, number)) return resultScreen(id, number);
 
   const progress = store.get(`progress.${id}`), saved = progress?.number === number ? progress : null;
-  const puzzle = id === 'regal' ? Regal.fromCalendar(day.regal_seed, day.regal_size) : Vault.isWellFormed(day.vault_word) && day.vault_word;
+  const puzzle = GAMES[id].puzzle(day);
   if (!puzzle) {
     return show(h('section', { class: 'panel narrow center' }, h('h1', {}, 'Hoy no hay reto en la web'),
       h('p', { class: 'muted' }, `No encontramos el ${GAMES[id].name} de hoy. Puedes jugarlo en la app.`), button('Volver', () => go('#'), 'primary wide')));
@@ -299,8 +307,7 @@ async function gameScreen(id) {
       return result;
     },
   };
-  const game = id === 'regal' ? new Regal.RegalGame(puzzle, saved) : new Vault.VaultGame(puzzle, words, saved);
-  const view = id === 'regal' ? regalView(game, ctx) : vaultView(game, ctx);
+  const [game, view] = GAMES[id].play(puzzle, saved, ctx);
   show(
     h('header', { class: 'bar' }, h('a', { href: '#', class: 'round', 'aria-label': 'Volver' }, '‹'), time,
       h('button', { type: 'button', class: 'round', 'aria-label': 'Cómo se juega', onclick: () => howTo(id) }, '?')),
@@ -322,12 +329,10 @@ async function gameScreen(id) {
 function regalView(game, ctx) {
   const n = game.size;
   const region = i => game.puzzle.regions[Math.floor(i / n)][i % n];
-  // Una línea separa los colores, para quien no los distingue bien.
-  const edges = i => (i >= n && region(i) !== region(i - n) ? ' edge-top' : '') + (i % n && region(i) !== region(i - 1) ? ' edge-left' : '');
-  const cells = game.marks.map((_, i) => h('button', { type: 'button', role: 'gridcell', class: `cell c${region(i)}${edges(i)}`, tabindex: i ? -1 : 0 }));
+  const cells = game.marks.map((_, i) => h('button', { type: 'button', role: 'gridcell', class: `cell c${region(i)}`, tabindex: i ? -1 : 0 }));
   const board = h('div', { class: `board n${n}`, role: 'grid', 'aria-label': 'Tablero de Regal' },
     Array.from({ length: n }, (_, r) => h('div', { role: 'row', class: 'row' }, cells.slice(r * n, r * n + n))));
-  const message = h('p', { class: 'message', 'aria-live': 'polite' });
+  const message = tip('Una corona en cada fila, columna y color.', 'Dos coronas nunca se tocan, ni en diagonal.');
   const undo = button('Deshacer', () => { game.undo(); changed(); }), hint = button('Pista', () => { game.hint(); changed(); }, 'primary');
   const shown = [];
 
@@ -341,8 +346,7 @@ function regalView(game, ctx) {
       el.classList.toggle('because', !bad.has(i) && !!e?.because.has(i) && !e.targets.has(i));
       el.setAttribute('aria-label', `Fila ${Math.floor(i / n) + 1}, columna ${i % n + 1}, color ${region(i) + 1}: ${['vacía', 'X', 'corona'][mark]}`);
     });
-    message.textContent = e?.message || why;
-    message.classList.toggle('error', !e && !!why);
+    if (why) message.set(why, 'bad'); else message.set(e?.message);
     undo.disabled = !game.canUndo; hint.disabled = !!e;
   }
   function changed() {
@@ -353,8 +357,8 @@ function regalView(game, ctx) {
   // Tocar alterna la marca; arrastrar pone X en las casillas por las que pasa.
   let drag = null;
   const at = (x, y) => {
-    const b = board.getBoundingClientRect(), pad = parseFloat(getComputedStyle(board).paddingLeft);
-    const c = Math.floor((x - b.left - pad) / ((b.width - 2 * pad) / n)), r = Math.floor((y - b.top - pad) / ((b.height - 2 * pad) / n));
+    const a = cells[0].getBoundingClientRect(), z = cells[n * n - 1].getBoundingClientRect(), pitch = (z.left - a.left) / (n - 1);
+    const c = Math.floor((x - a.left) / pitch), r = Math.floor((y - a.top) / pitch);
     return r >= 0 && c >= 0 && r < n && c < n ? r * n + c : -1;
   };
   const crossAt = i => { if (i >= 0 && !drag.seen.has(i)) { drag.seen.add(i); if (game.dragCross(i, !drag.marked)) { drag.marked = true; return true; } } return false; };
@@ -397,8 +401,7 @@ function regalView(game, ctx) {
 
   paint();
   return {
-    node: h('section', { class: 'play-area' }, h('p', { class: 'center muted rules' }, 'Una corona en cada fila, columna y color.', h('br'), 'Dos coronas nunca se tocan, ni en diagonal.'),
-      board, message, h('div', { class: 'actions' }, undo, hint)),
+    node: h('section', { class: 'play-area' }, message.el, board, h('div', { class: 'actions' }, undo, hint)),
     ready: () => { if (game.solved) ctx.done({ hints: game.hints, undos: game.undos }); },
   };
 }
@@ -407,7 +410,7 @@ function vaultView(game, ctx) {
   const STATE = ['absent', 'present', 'correct'], SAY = ['no está', 'en otro sitio', 'en su sitio'];
   const rows = Array.from({ length: Vault.MAX_ATTEMPTS }, (_, r) => h('div', { class: 'letters' }, Array.from({ length: Vault.LENGTH }, (_, c) =>
     h('button', { type: 'button', class: 'letter', tabindex: -1, onclick: () => { if (r === game.guesses.length) { game.select(c); paint(); } } }))));
-  const message = h('p', { class: 'message error', 'aria-live': 'polite' }), spoken = h('p', { class: 'sr', 'aria-live': 'polite' });
+  const message = tip('Abre la caja: adivina la palabra de 5 letras.', 'Tienes 6 intentos.'), spoken = h('p', { class: 'sr', 'aria-live': 'polite' });
   const keys = {};
   const key = (label, onclick, cls = '', aria) => h('button', { type: 'button', class: `key ${cls}`, onclick, 'aria-label': aria }, label);
   const type = l => { game.type(l); changed(); }, del = () => { game.delete(); changed(); };
@@ -426,13 +429,13 @@ function vaultView(game, ctx) {
       const past = r < game.guesses.length, now = r === game.guesses.length && !game.finished;
       const l = past ? game.guesses[r][c] : now ? game.current[c] : '';
       el.textContent = l;
-      el.className = `letter ${past ? STATE[states[r][c]] : now ? 'now' : ''} ${now && c === game.cursor ? 'cursor' : ''}`;
+      el.className = `letter ${past ? STATE[states[r][c]] : now ? `now ${l && 'typed'}` : ''} ${now && c === game.cursor ? 'cursor' : ''}`;
       el.disabled = !now;
       el.setAttribute('aria-label', past ? `${l}, ${SAY[states[r][c]]}` : `Letra ${c + 1}: ${l || 'vacía'}`);
     }));
     const ks = game.keyStates;
     for (const [l, el] of Object.entries(keys)) el.className = `key ${l in ks ? STATE[ks[l]] : ''}`;
-    message.textContent = game.error;
+    message.set(game.error, 'bad');
   }
   function changed() {
     paint();
@@ -452,8 +455,8 @@ function vaultView(game, ctx) {
   document.addEventListener('keydown', onKey);
   paint();
   return {
-    node: h('section', { class: 'play-area' }, h('p', { class: 'center muted rules' }, 'Abre la caja: adivina la palabra de 5 letras.', h('br'), 'Tienes 6 intentos.'),
-      h('div', { class: 'guesses' }, rows), message, spoken, keyboard),
+    node: h('section', { class: 'play-area' }, message.el,
+      h('div', { class: 'guesses' }, rows), spoken, keyboard),
     ready: () => { if (game.finished) changed(); },
     leave: () => document.removeEventListener('keydown', onKey),
   };
