@@ -48,6 +48,7 @@ const PATHS = {
   back: '<path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="m15 4.5-7.5 7.5 7.5 7.5"/>',
   close: '<path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" d="m5.5 5.5 13 13M18.5 5.5l-13 13"/>',
   send: '<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M12 19.5V5M6 10.5 12 4.5l6 6"/>',
+  heartless: '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.5c0-2.8 2-5 4.7-5 2 0 3.7 1 4.8 2.8 1.1-1.8 2.8-2.8 4.8-2.8 2.7 0 4.7 2.2 4.7 5 0 3.5-2.5 7-9.5 12Z"/><path d="m3 2 18 19"/></g>',
   smile: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14.5c2 2.7 6 2.7 8 0M8.8 9.2v.1M15.2 9.2v.1"/></g>',
 };
 export const glyph = (name, cls = '') => svg('0 0 24 24', PATHS[name], `glyph ${cls}`);

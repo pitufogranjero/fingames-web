@@ -265,3 +265,33 @@ textarea{flex:1;min-width:0;min-height:42px;padding:10px 14px;border:0;border-ra
 #app>.dock{margin-top:auto}
 #app>:nth-last-child(2):has(+.dock){margin-bottom:22px}
 dialog.panel{box-shadow:0 12px 40px #2e314066}
+
+/* Mosaic */
+.lives{display:flex;justify-content:center;gap:6px;margin-top:4px;color:var(--faint)}
+.lives svg{width:18px;height:18px}.lives .full{color:#E0577E}
+.mosaic-board{width:min(100%,calc(100dvh - 372px));padding:12px}
+.mosaic-board.big{padding:8px}
+.mosaic{display:grid;gap:2px;touch-action:none}
+.cells{display:contents}
+.px{position:relative;display:grid;place-items:center;min-width:0;aspect-ratio:1;padding:0;border:0;border-radius:18%;background:#fff;touch-action:none;transition:background .12s}
+.px.on{background:var(--accent-dark)}
+.px.off{color:var(--faint)}.px.wrong{background:var(--danger-soft);color:#E0577E}
+.px svg{width:36%;pointer-events:none}.px.wrong svg{width:42%}
+.px:focus-visible{z-index:2}.touch .px:focus-visible{outline:0}
+.px.hinted{box-shadow:0 0 0 3px var(--accent);z-index:1}
+.clue{display:flex;justify-content:center;font-size:13px;font-weight:900;line-height:15px;font-variant-numeric:tabular-nums;border-radius:6px}
+.big .clue{font-size:12px}
+.clue.across{align-self:center;justify-self:end;gap:4px;padding:0 3px}
+.clue.down{align-self:end;flex-direction:column;align-items:center;padding:2px 0}
+.clue.done{background:#E6DEFA;color:var(--accent)}
+.clue.impossible{color:var(--danger)}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.choices+.actions{margin-top:12px}
+.choice{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border:0;border-radius:16px;background:var(--bg);box-shadow:var(--up-s);font-size:15px;font-weight:800;color:var(--muted)}
+.choice[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent),var(--down);color:var(--accent-dark)}
+.choice .ink{width:18px;height:18px;border-radius:4px;background:var(--accent-dark)}
+.choice svg{width:16px;height:16px;color:var(--ink)}
+.picture{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:2px;width:174px;margin:0 auto 14px;padding:12px;border-radius:26px;box-shadow:var(--up)}
+.picture span{aspect-ratio:1;border-radius:18%;background:#fff}.picture .on{background:var(--accent-dark)}
+.nolives svg{width:20px;height:20px;color:#E0577E}
+@media(max-height:700px){.choices{margin-top:12px}.choice{min-height:42px}}
