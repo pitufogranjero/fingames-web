@@ -4,6 +4,8 @@ import * as Regal from './regal.js';
 import * as Vault from './vault.js';
 import * as Sudoku from './sudoku.js';
 import { sudokuView } from './sudoku-vista.js';
+import * as Mosaic from './mosaic.js';
+import { mosaicView, picture } from './mosaic-vista.js';
 import { h, svg, button, clock, tip, glyph, avatar, share, COLORS } from './ui.js';
 import { groupsScreen, groupScreen, chatScreen, myGroups } from './grupos.js';
 import { settingsScreen, medalsScreen, aboutScreen } from './ajustes.js';
@@ -42,6 +44,22 @@ const GAMES = {
       'Con el teclado del ordenador: flechas para moverte, del 1 al 6 para poner la cifra y N para las notas.',
       'Cada tablero tiene una única solución y se llega solo con lógica. Cada pista suma 15 segundos en el ranking.'],
   },
+  mosaic: {
+    name: 'Mosaic', emoji: '🧩', columns: 'mosaic_drawings(name,rows)', lost: 'Sin vidas',
+    puzzle: (day, number) => Mosaic.fromDrawing(day.mosaic_drawings, Mosaic.sizeFor(number)),
+    play: (puzzle, saved, ctx) => { const game = new Mosaic.MosaicGame(puzzle, saved); return [game, mosaicView(game, ctx)]; },
+    detail: 'Pinta lo que dicen los números y descubre el dibujo',
+    title: r => (r.solved ? `¡Resuelto en ${clock(r.seconds)}!` : 'Se acabaron las vidas'),
+    note: r => (!r.solved ? ' · mañana, otro dibujo' : isClean(r) ? ' · sin ayudas ✦' : r.mistakes ? ` · ${r.mistakes} de ${Mosaic.MAX_MISTAKES} errores` : ''),
+    reveal: puzzle => [picture(puzzle), `Hoy tocaba: ${puzzle.name}`],
+    how: ['Los números dicen cuántas casillas seguidas hay que pintar en esa fila o columna, en ese orden: con 3 1 van tres seguidas, un hueco y otra suelta.',
+      'Busca lo que es seguro: un bloque de 4 en 5 casillas siempre ocupa las 3 del centro.',
+      'Marca con X las casillas que seguro van vacías. Arrastra para pintar o marcar varias.',
+      'Cuando aciertas todas las casillas de una línea, sus números se marcan y el resto se llena de X solo.',
+      'Pintar una casilla que va en blanco es un error. Tienes 3 vidas al día: si las gastas, ese dibujo se queda sin resolver.',
+      'Con el teclado del ordenador: flechas para moverte, espacio para marcar y X para cambiar de herramienta.',
+      'Hay una única solución y se llega solo con lógica. Cada pista suma 10 segundos en el ranking.'],
+  },
 };
 
 let me = null;          // { id, alias, admin }
@@ -67,6 +85,7 @@ const icons = {
     const x = i % 3 * 33 + 16.5, y = 32 + Math.floor(i / 3) * 35;
     return `<rect x="${x - 14}" y="${y - 14}" width="28" height="28" rx="7" fill="${i === 1 ? '#7450D2' : '#F6F4FB'}"/><text x="${x}" y="${y + 7}" font-size="19" font-weight="900" text-anchor="middle" fill="${i === 1 ? '#fff' : '#2E3140'}">${d}</text>`;
   }).join('')}`, 'icon'),
+  mosaic: () => svg('0 0 98 98', [...'.#.#.##########.###...#..'].map((c, i) => `<rect x="${i % 5 * 20}" y="${Math.floor(i / 5) * 20}" width="17" height="17" rx="3" fill="${c === '#' ? '#E0577E' : '#E9E5F8'}"/>`).join(''), 'icon'),
 };
 
 const store = {
@@ -231,7 +250,7 @@ async function upload() {
   await loadResults();
 }
 
-async function finish(result) {
+function record(result) {
   let safe = true;
   if (!resultOf(result.game, result.number)) {
     results.push(result);
@@ -240,7 +259,6 @@ async function finish(result) {
   }
   // Sin sitio para el resultado se conserva la partida: al recargar se vuelve a terminar desde ella.
   if (safe) store.set(`progress.${result.game}`, null);
-  resultScreen(result.game, result.number, true);
 }
 
 // Inicio ----------------------------------------------------------------------
@@ -262,7 +280,7 @@ function homeScreen() {
       return h('a', { class: 'panel game', href: `#${id}` },
         h('span', { class: 'gameicon' }, icons[id]()),
         h('span', { class: 'grow' }, h('b', { class: 'title' }, g.name, ' ', h('i', {}, `#${number}`)), h('span', { class: 'muted' }, g.detail)),
-        h('span', { class: 'state' }, r
+        h('span', { class: 'state' }, r && !r.solved && g.lost ? [h('span', { class: 'nolives' }, glyph('heartless')), h('span', { class: 'small muted' }, g.lost)] : r
           ? [h('b', {}, id === 'vault' ? attemptsText(r.attempts) : clock(r.seconds)), h('span', { class: 'small muted' }, r.solved ? `Hecho${isClean(r) ? ' ✦' : ''}` : 'Mañana otra')]
           : h('span', { class: 'play' }, saved ? 'Continuar' : 'Jugar')));
     }),
@@ -315,7 +333,7 @@ async function gameScreen(id) {
   if (resultOf(id, number)) return resultScreen(id, number);
 
   const progress = store.get(`progress.${id}`), saved = progress?.number === number ? progress : null;
-  const puzzle = GAMES[id].puzzle(day);
+  const puzzle = GAMES[id].puzzle(day, number);
   if (!puzzle) {
     return show(h('section', { class: 'panel narrow center' }, h('h1', {}, 'Hoy no hay reto en la web'),
       h('p', { class: 'muted' }, `No encontramos el ${GAMES[id].name} de hoy. Puedes jugarlo en la app.`), button('Volver', () => go('#'), 'primary wide')));
@@ -329,11 +347,14 @@ async function gameScreen(id) {
     number,
     showConflicts: store.get('showConflicts') !== false,
     save: () => store.set(`progress.${id}`, { number, seconds: seconds(), ...game.snapshot() }),
-    done: extra => {
+    /** Guarda el resultado y lo enseña; con `wait`, tras dejar ver un momento cómo ha quedado el tablero. */
+    done: (extra, wait = 0) => {
       const s = Math.max(1, seconds());
       leave?.(); leave = null;
       const result = { game: id, number, seconds: s, hints: 0, undos: 0, attempts: null, solved: true, mistakes: 0, ...extra };
-      finish(result);
+      record(result);
+      const reveal = () => resultScreen(id, number, true);
+      if (wait) { const timer = setTimeout(reveal, wait); leave = () => clearTimeout(timer); } else reveal();
       return result;
     },
   };
@@ -499,17 +520,16 @@ function resultScreen(id, number, fresh = false) {
   const mine = results.filter(x => x.game === id), solved = mine.filter(x => x.solved);
   const sync = h('p', { class: 'center small', role: 'status' });
   const ranking = h('section', { class: 'panel ranking', hidden: true });
-  const word = h('p', { class: 'muted' });
+  const word = h('p', { class: 'muted' }), face = h('div', {}, h('span', { class: 'gameicon big' }, icons[id]()));
   const left = h('span', {}, untilMidnight());
   const shareButton = button('Compartir', async () => share(shareButton, await shareText(id, r)), 'primary wide');
   const tile = (value, label) => h('div', { class: 'tile' }, h('b', {}, value), h('span', { class: 'small muted' }, label));
   show(
     h('header', { class: 'bar' }, h('a', { href: '#', class: 'round', 'aria-label': 'Volver' }, glyph('back'))),
     h('section', { class: 'result center' },
-      h('span', { class: 'gameicon big' }, icons[id]()),
-      h('h1', {}, id === 'vault' ? (r.solved ? `¡Abierta en ${attemptsText(r.attempts)}!` : 'Hoy no se ha abierto') : `Resuelto en ${clock(r.seconds)}`),
-      h('p', { class: 'muted' }, `${g.name} #${number}${id === 'vault' ? ` · ${clock(r.seconds)}` : ''}${isClean(r) ? ' · Sin ayudas ✦' : ''}`),
-      word,
+      face, word,
+      h('h1', {}, g.title ? g.title(r) : id === 'vault' ? (r.solved ? `¡Abierta en ${attemptsText(r.attempts)}!` : 'Hoy no se ha abierto') : `Resuelto en ${clock(r.seconds)}`),
+      h('p', { class: 'muted' }, `${g.name} #${number}${id === 'vault' ? ` · ${clock(r.seconds)}` : ''}${g.note ? g.note(r) : isClean(r) ? ' · Sin ayudas ✦' : ''}`),
       h('div', { class: 'tiles' }, tile(mine.length, 'Jugadas'), tile(solved.length ? clock(Math.min(...solved.map(x => x.seconds))) : '–', 'Mejor'),
         tile(streak(number), 'Racha'), tile(maxStreak(id), 'Racha máx.')),
       sync, ranking, shareButton, h('p', { class: 'small muted' }, `Siguiente ${g.name} en `, left)));
@@ -517,6 +537,7 @@ function resultScreen(id, number, fresh = false) {
   const t = setInterval(() => { if (today() !== number) go('#'); else left.textContent = untilMidnight(); }, 1000);
   leave = () => { here = false; clearInterval(t); };
 
+  if (g.reveal) puzzleOfDay(number).then(d => { const p = g.puzzle(d, number); if (p) { const [art, text] = g.reveal(p); face.replaceChildren(art); word.textContent = text; } }).catch(() => {});
   if (id === 'vault' && !r.solved) puzzleOfDay(number).then(d => { if (d.vault_word) word.textContent = `Era ${d.vault_word.toUpperCase()}`; }).catch(() => {});
   (async () => {
     try { await upload(); }
@@ -572,9 +593,9 @@ async function shareText(id, r) {
   const saved = store.get('grid'), days = streak(r.number);
   const vars = {
     juego: GAMES[id].name, numero: r.number, emoji: GAMES[id].emoji, tiempo: clock(r.seconds), intentos: r.attempts || 0, max: Vault.MAX_ATTEMPTS,
-    marca: id === 'vault' ? `${attemptsText(r.attempts)} · ${clock(r.seconds)}` : clock(r.seconds),
+    marca: id === 'vault' ? `${attemptsText(r.attempts)} · ${clock(r.seconds)}` : r.solved ? clock(r.seconds) : '💔 sin resolver',
     limpio: isClean(r) ? ' ✦' : '',
-    extras: [days > 1 && `🔥 Racha ${days}`, r.hints > 0 && `💡 ${r.hints}`, r.undos > 0 && `↩️ ${r.undos}`].filter(Boolean).join(' · '),
+    extras: [id === 'mosaic' && r.solved && '❤️'.repeat(Math.max(0, Mosaic.MAX_MISTAKES - r.mistakes)) + '🤍'.repeat(Math.min(Mosaic.MAX_MISTAKES, r.mistakes)), days > 1 && `🔥 Racha ${days}`, r.hints > 0 && `💡 ${r.hints}`, r.undos > 0 && `↩️ ${r.undos}`].filter(Boolean).join(' · '),
     // Solo la rejilla de esta misma partida: el resultado puede venir de la app.
     rejilla: id === 'vault' && saved?.number === r.number && saved.seconds === r.seconds && saved.attempts === r.attempts ? saved.grid.split('/').map(row => [...row].map(s => ['⚪', '🩷', '🔵'][s]).join('')).join('\n') : '',
   };

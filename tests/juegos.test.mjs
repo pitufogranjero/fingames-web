@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { SeededRandom, generate, solutions, evidence, fromCalendar, RegalGame, EMPTY, CROSS, CROWN } from '../jugar/regal.js';
 import { VaultGame, evaluate, normalize } from '../jugar/vault.js';
 import * as Sudoku from '../jugar/sudoku.js';
+import * as Mosaic from '../jugar/mosaic.js';
 import { parseCode, mergeMessages, react } from '../jugar/grupos.js';
 import { weeks, playedDays, nextGoal, medalCounts } from '../jugar/ajustes.js';
 
@@ -142,4 +143,71 @@ test('calendario y medallas', () => {
   assert.deepEqual(playedDays([{ number: 1, solved: true }, { number: 1, solved: false }]), { 1: { plays: 2, solved: 1 } });
   assert.equal(nextGoal(7), 14); assert.equal(nextGoal(365), 400);
   assert.deepEqual(medalCounts([{ kind: 'weekly_winner' }, { kind: 'weekly_winner' }, { kind: 'streak_7' }], 14, 10), { weekly_winner: 2, streak_7: 1, streak_14: 1, days_10: 1 });
+});
+
+const MOUNTAIN = ['.....#......', '....###.....', '...#####....', '...##.##..#.', '..##...####.', '..#.....###.', '.##......###', '.#........##', '##.........#', '############', '############', '............'];
+const HOUSE = ['..##..', '.####.', '######', '#....#', '#.##.#', '#.##.#'];
+const mosaic = (rows = HOUSE, saved) => new Mosaic.MosaicGame(Mosaic.fromDrawing({ name: 'Casa', rows }, rows.length), saved);
+const tap = (g, i, tool = Mosaic.FILLED) => { g.tool = tool; g.begin(i); g.end(); };
+
+test('Mosaic: números y deducción de líneas', () => {
+  assert.deepEqual(Mosaic.clues([true, true, false, true]), [2, 1]);
+  assert.deepEqual(Mosaic.clues([false, false]), []);
+  const _ = null;
+  assert.deepEqual(Mosaic.solveLine([_, _, _, _, _], [4]), [_, true, true, true, _]);
+  assert.deepEqual(Mosaic.solveLine([_, _, _], []), [false, false, false]);
+  assert.equal(Mosaic.solveLine([_, false, _], [2]), null);
+  // Contra fuerza bruta: lo que tienen en común todas las colocaciones posibles.
+  const all = Array.from({ length: 128 }, (_, m) => Array.from({ length: 7 }, (_, i) => !!(m >> i & 1)));
+  const random = new SeededRandom(5), pick = k => Number(random.next() % BigInt(k));
+  for (let t = 0; t < 1500; t++) {
+    const target = all[pick(128)], noise = all[pick(128)], line = target.map(v => [null, null, v][pick(3)]);
+    if (t % 5 === 0) line[pick(7)] = noise[0];
+    const fits = all.filter(o => Mosaic.clues(o).join() === Mosaic.clues(target).join() && o.every((v, i) => line[i] === null || line[i] === v));
+    assert.deepEqual(Mosaic.solveLine(line, Mosaic.clues(target)), fits.length ? line.map((_, i) => (fits.every(f => f[i] === fits[0][i]) ? fits[0][i] : null)) : null);
+  }
+});
+
+test('Mosaic: tamaño por día y dibujos válidos', () => {
+  assert.deepEqual([1, 6, 7, 12, 27].map(Mosaic.sizeFor), [8, 12, 6, 12, 12]);
+  assert.equal(Mosaic.fromDrawing({ name: 'Montaña', rows: MOUNTAIN }, 12).size, 12);
+  assert.equal(Mosaic.fromDrawing({ name: 'x', rows: ['#.....', '.#....', '......', '......', '......', '......'] }, 6), null, 'varias soluciones');
+  assert.equal(Mosaic.fromDrawing({ name: 'x', rows: HOUSE }, 8), null);
+  assert.equal(Mosaic.fromDrawing(null, 6), null);
+});
+
+test('Mosaic: trazos, fallos y vidas', () => {
+  const g = mosaic();
+  tap(g, 2); assert.equal(g.marks[2], Mosaic.FILLED);
+  tap(g, 2); assert.equal(g.marks[2], Mosaic.EMPTY);
+  tap(g, 2); tap(g, 3);
+  assert.deepEqual(g.marks.slice(0, 6), [2, 2, 1, 1, 2, 2], 'la fila acertada se llena de X');
+  // Un fallo corta el trazo y no se deshace.
+  g.tool = Mosaic.FILLED; g.begin(18); g.drag(19); g.drag(20); g.end();
+  assert.deepEqual([g.mistakes, g.lives, g.marks[19], g.marks[20]], [1, 2, Mosaic.WRONG, Mosaic.EMPTY]);
+  g.undo(); assert.deepEqual([g.marks[18], g.marks[19], g.mistakes, g.undos], [Mosaic.EMPTY, Mosaic.WRONG, 1, 1]);
+  tap(g, 19); assert.equal(g.mistakes, 1, 'una casilla fallada ya no responde');
+  // Arrastrar X no pisa lo pintado.
+  g.tool = Mosaic.CROSS; g.begin(20); g.drag(14); g.drag(8); g.end(); tap(g, 8, Mosaic.CROSS);
+  g.tool = Mosaic.CROSS; g.begin(26); g.drag(2); g.end(); assert.equal(g.marks[2], Mosaic.FILLED);
+  const again = mosaic(HOUSE, JSON.parse(JSON.stringify(g.snapshot())));
+  assert.deepEqual([again.marks, again.mistakes, again.undos], [g.marks, 1, 1]);
+  assert.equal(mosaic(MOUNTAIN, g.snapshot()).mistakes, 0, 'otro dibujo: empieza de cero');
+  tap(g, 20, Mosaic.CROSS); tap(g, 20); tap(g, 21);
+  assert.ok(g.failed && g.over && !g.solved && !g.canUndo);
+});
+
+test('Mosaic: pistas que nunca pintan y tablero resuelto', () => {
+  const g = mosaic();
+  tap(g, 2, Mosaic.CROSS);
+  assert.ok(g.status.includes('impossible') || g.marks[2] === Mosaic.CROSS);
+  g.hint(); assert.equal(g.message, 'Esta X sobra: la quito'); assert.equal(g.marks[2], Mosaic.EMPTY);
+  for (let k = 0; k < 200 && !g.over; k++) {
+    const before = g.marks.filter(m => m === Mosaic.FILLED).length;
+    g.hint();
+    assert.equal(g.marks.filter(m => m === Mosaic.FILLED).length, before);
+    assert.ok(g.hinted.size);
+    for (const i of g.hinted) if (g.marks[i] === Mosaic.EMPTY) { assert.ok(g.puzzle.solution[i]); tap(g, i); }
+  }
+  assert.ok(g.solved); assert.equal(g.mistakes, 0);
 });
