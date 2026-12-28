@@ -6,6 +6,8 @@ import * as Sudoku from './sudoku.js';
 import { sudokuView } from './sudoku-vista.js';
 import * as Mosaic from './mosaic.js';
 import { mosaicView, picture } from './mosaic-vista.js';
+import * as Route from './route.js';
+import { routeView, routeIcon, solvedPicture } from './route-vista.js';
 import { h, svg, button, clock, tip, glyph, avatar, share, COLORS } from './ui.js';
 import { groupsScreen, groupScreen, chatScreen, myGroups } from './grupos.js';
 import { settingsScreen, medalsScreen, aboutScreen } from './ajustes.js';
@@ -60,6 +62,21 @@ const GAMES = {
       'Con el teclado del ordenador: flechas para moverte, espacio para marcar y X para cambiar de herramienta.',
       'Hay una única solución y se llega solo con lógica. Cada pista suma 10 segundos en el ranking.'],
   },
+  route: {
+    name: 'Route', emoji: '🧭', columns: 'route_code',
+    puzzle: (day, number) => Route.fromCode(day.route_code, Route.sizeFor(number)),
+    play: (puzzle, saved, ctx) => { const game = new Route.RouteGame(puzzle, saved); return [game, routeView(game, ctx)]; },
+    detail: 'Une los números con un camino que lo llene todo',
+    title: r => `¡Resuelto en ${clock(r.seconds)}!`,
+    note: r => ` · ${Route.sizeFor(r.number)}×${Route.sizeFor(r.number)}${isClean(r) ? ' · sin ayudas ✦' : r.hints ? ` · ${r.hints} ${r.hints === 1 ? 'pista' : 'pistas'}` : ''}`,
+    reveal: puzzle => [solvedPicture(puzzle), ''],
+    how: ['Empieza en el 1. Arrastra de casilla en casilla, en horizontal o vertical. Los muros no se pueden cruzar.',
+      'Pasa por los números en orden: 1, 2, 3… No puedes saltarte ninguno.',
+      '¿Te has equivocado? Vuelve atrás por el camino o toca una casilla suya para cortarlo ahí.',
+      'Termina en el último número después de haber pasado por todas las casillas.',
+      'Con el teclado del ordenador: las flechas alargan el camino, o lo recortan si vuelves atrás.',
+      'No hay vidas ni errores: el camino solo deja dar pasos válidos. Cada tablero tiene una única solución y se llega con lógica. Cada pista suma 15 segundos en el ranking.'],
+  },
 };
 
 let me = null;          // { id, alias, admin }
@@ -86,6 +103,7 @@ const icons = {
     return `<rect x="${x - 14}" y="${y - 14}" width="28" height="28" rx="7" fill="${i === 1 ? '#7450D2' : '#F6F4FB'}"/><text x="${x}" y="${y + 7}" font-size="19" font-weight="900" text-anchor="middle" fill="${i === 1 ? '#fff' : '#2E3140'}">${d}</text>`;
   }).join('')}`, 'icon'),
   mosaic: () => svg('0 0 98 98', [...'.#.#.##########.###...#..'].map((c, i) => `<rect x="${i % 5 * 20}" y="${Math.floor(i / 5) * 20}" width="17" height="17" rx="3" fill="${c === '#' ? '#E0577E' : '#E9E5F8'}"/>`).join(''), 'icon'),
+  route: routeIcon,
 };
 
 const store = {

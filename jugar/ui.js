@@ -26,7 +26,7 @@ export function tip(...rules) {
     const key = text && kind + text;
     if (key === now) return;
     now = key;
-    el.replaceChildren(...(text ? [h('span', { class: `message ${kind}` }, text)] : rules.flatMap((t, i) => i ? [h('br'), t] : [t])));
+    el.replaceChildren(...(text ? [h('span', { class: `message ${kind}` }, glyph(kind === 'bad' ? 'alert' : 'bulb'), h('span', {}, text))] : rules.flatMap((t, i) => i ? [h('br'), t] : [t])));
   };
   set();
   return { el, set };
@@ -49,6 +49,8 @@ const PATHS = {
   close: '<path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" d="m5.5 5.5 13 13M18.5 5.5l-13 13"/>',
   send: '<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M12 19.5V5M6 10.5 12 4.5l6 6"/>',
   heartless: '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.5c0-2.8 2-5 4.7-5 2 0 3.7 1 4.8 2.8 1.1-1.8 2.8-2.8 4.8-2.8 2.7 0 4.7 2.2 4.7 5 0 3.5-2.5 7-9.5 12Z"/><path d="m3 2 18 19"/></g>',
+  alert: '<path fill-rule="evenodd" d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21Zm-1.4 5h2.8l-.4 7.2h-2Zm1.4 8.6a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z"/>',
+  bulb: '<path d="M12 1.5a7.5 7.5 0 0 0-4.5 13.5c.8.7 1.3 1.5 1.4 2.5h6.2c.1-1 .6-1.8 1.4-2.5A7.5 7.5 0 0 0 12 1.5ZM9 19h6v1.2c0 1.3-1.3 2.3-3 2.3s-3-1-3-2.3Z"/>',
   smile: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14.5c2 2.7 6 2.7 8 0M8.8 9.2v.1M15.2 9.2v.1"/></g>',
 };
 export const glyph = (name, cls = '') => svg('0 0 24 24', PATHS[name], `glyph ${cls}`);

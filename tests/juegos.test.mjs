@@ -5,6 +5,7 @@ import { SeededRandom, generate, solutions, evidence, fromCalendar, RegalGame, E
 import { VaultGame, evaluate, normalize } from '../jugar/vault.js';
 import * as Sudoku from '../jugar/sudoku.js';
 import * as Mosaic from '../jugar/mosaic.js';
+import * as Route from '../jugar/route.js';
 import { parseCode, mergeMessages, react } from '../jugar/grupos.js';
 import { weeks, playedDays, nextGoal, medalCounts } from '../jugar/ajustes.js';
 
@@ -210,4 +211,59 @@ test('Mosaic: pistas que nunca pintan y tablero resuelto', () => {
     for (const i of g.hinted) if (g.marks[i] === Mosaic.EMPTY) { assert.ok(g.puzzle.solution[i]); tap(g, i); }
   }
   assert.ok(g.solved); assert.equal(g.mistakes, 0);
+});
+
+const ROUTE_28 = '5:18,10,22,8,0,6|9-14'; // el del lunes 28 de diciembre de 2026
+const route = (code = ROUTE_28, saved) => new Route.RouteGame(Route.fromCode(code, +code[0]), saved);
+
+test('Route: códigos válidos y solución única', () => {
+  assert.deepEqual([28, 29, 31, 33, 34, 35].map(Route.sizeFor), [5, 6, 7, 8, 8, 5]);
+  for (const code of [ROUTE_28, '6:29,27,25,13,20,6,15,9,16|14-15', '7:18,11,12,15,44,33,46,14,29,36', '8:22,63,36,29,34,60,25,4,9,7|7-15,31-39,52-60,57-58']) {
+    const p = Route.fromCode(code, +code[0]);
+    assert.ok(p.isSolution(p.solution), code);
+  }
+  assert.equal(Route.fromCode(ROUTE_28, 6), null, 'no es del tamaño del día');
+  assert.equal(Route.fromCode('5:0,24', 5), null, 'varias soluciones');
+  for (const bad of [null, '', '5:18', '5:18,18', '5:18,25', '9:1,2', '5:18,x', '5:18,10|9-15', '5:18,10|9', '5:18,10|24-25']) assert.equal(Route.parse(bad), null, String(bad));
+});
+
+test('Route: trazar, saltarse números, volver atrás y deshacer', () => {
+  // La solución del ejemplo de la app: una serpiente que baja por columnas.
+  const p = Route.parse('4:0,13,6,3|9-10'), g = new Route.RouteGame(p);
+  g.begin(5); g.end(); assert.deepEqual([g.path, g.canUndo], [[], false], 'solo se empieza en el 1');
+  g.begin(5); g.drag(0); g.drag(12); g.end();
+  assert.deepEqual(g.path, [0, 4, 8, 12], 'rellena en línea recta');
+  g.drag(13); assert.equal(g.path.length, 4, 'sin trazo no sigue');
+  g.begin(13); g.drag(9); g.drag(10); assert.equal(g.path.at(-1), 9, 'no cruza el muro');
+  g.drag(13); assert.equal(g.path.at(-1), 13, 'volver a la anterior quita el paso');
+  g.drag(14); g.drag(10); g.drag(6); g.drag(2); g.drag(3); g.end();
+  assert.deepEqual([g.path.at(-1), g.blocked, g.warning], [2, 4, 'El 4 va al final: antes pasa por todas las casillas']);
+  g.begin(4); g.end(); assert.deepEqual([g.path, g.warning], [[0, 4], ''], 'tocar el camino lo corta');
+  g.begin(5); g.drag(6); g.end(); assert.equal(g.warning, 'Antes del 3 te toca el 2');
+  const again = new Route.RouteGame(p, JSON.parse(JSON.stringify(g.snapshot())));
+  assert.deepEqual([again.path, again.undoStack.length], [[0, 4, 5], g.undoStack.length]);
+  g.undo(); assert.deepEqual([g.path, g.undos], [[0, 4], 1]);
+  g.clear(); assert.deepEqual([g.path, g.undos], [[], 1]);
+  g.undo(); assert.deepEqual(g.path, [0, 4]);
+  assert.deepEqual(new Route.RouteGame(p, { code: p.code, path: [0, 5] }).path, [], 'una partida imposible no se recupera');
+  assert.deepEqual(route(ROUTE_28, g.snapshot()).path, [], 'otro tablero: empieza de cero');
+});
+
+test('Route: pistas que nunca alargan el camino y tablero resuelto', () => {
+  const g = route(), { solution, neighbors } = g.puzzle;
+  g.hint(); assert.match(g.message, /empieza en el 1/); assert.equal(g.path.length, 0);
+  g.begin(solution[0]); g.end();
+  let crossed = 0;
+  while (!g.solved) {
+    const next = solution[g.path.length], before = g.path;
+    g.hint(); assert.equal(g.path, before); assert.ok(!g.excluded.has(next)); crossed += g.excluded.size;
+    const wrong = [...g.excluded].find(c => !g.puzzle.numbers[c]);
+    if (wrong !== undefined) {
+      g.begin(wrong); g.end(); assert.equal(g.path.at(-1), wrong);
+      g.hint(); assert.match(g.message, /recorto/); assert.deepEqual(g.path, before);
+    }
+    assert.ok(neighbors[g.head].includes(next));
+    g.begin(next); g.end();
+  }
+  assert.ok(crossed > 0); assert.ok(!g.canUndo);
 });
