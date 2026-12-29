@@ -8,11 +8,14 @@ import * as Mosaic from './mosaic.js';
 import { mosaicView, picture } from './mosaic-vista.js';
 import * as Route from './route.js';
 import { routeView, routeIcon, solvedPicture } from './route-vista.js';
+import * as Atoll from './atoll.js';
+import { atollView, atollIcon, archipelago } from './atoll-vista.js';
 import { h, svg, button, clock, tip, glyph, avatar, share, COLORS } from './ui.js';
 import { groupsScreen, groupScreen, chatScreen, myGroups } from './grupos.js';
 import { settingsScreen, medalsScreen, aboutScreen } from './ajustes.js';
 
 const root = document.getElementById('app');
+const sizeNote = (r, n) => ` · ${n}×${n}${isClean(r) ? ' · sin ayudas ✦' : r.hints ? ` · ${r.hints} ${r.hints === 1 ? 'pista' : 'pistas'}` : ''}`;
 // En el orden en que se desbloquean en las apps. `columns`: lo que lee de daily_calendar; `puzzle` devuelve null si ese día no hay.
 const GAMES = {
   regal: {
@@ -68,7 +71,7 @@ const GAMES = {
     play: (puzzle, saved, ctx) => { const game = new Route.RouteGame(puzzle, saved); return [game, routeView(game, ctx)]; },
     detail: 'Une los números con un camino que lo llene todo',
     title: r => `¡Resuelto en ${clock(r.seconds)}!`,
-    note: r => ` · ${Route.sizeFor(r.number)}×${Route.sizeFor(r.number)}${isClean(r) ? ' · sin ayudas ✦' : r.hints ? ` · ${r.hints} ${r.hints === 1 ? 'pista' : 'pistas'}` : ''}`,
+    note: r => sizeNote(r, Route.sizeFor(r.number)),
     reveal: puzzle => [solvedPicture(puzzle), ''],
     how: ['Empieza en el 1. Arrastra de casilla en casilla, en horizontal o vertical. Los muros no se pueden cruzar.',
       'Pasa por los números en orden: 1, 2, 3… No puedes saltarte ninguno.',
@@ -76,6 +79,22 @@ const GAMES = {
       'Termina en el último número después de haber pasado por todas las casillas.',
       'Con el teclado del ordenador: las flechas alargan el camino, o lo recortan si vuelves atrás.',
       'No hay vidas ni errores: el camino solo deja dar pasos válidos. Cada tablero tiene una única solución y se llega con lógica. Cada pista suma 15 segundos en el ranking.'],
+  },
+  atoll: {
+    name: 'Atoll', emoji: '🏝️', columns: 'atoll_code',
+    puzzle: (day, number) => Atoll.fromCode(day.atoll_code, Atoll.sizeFor(number)),
+    play: (puzzle, saved, ctx) => { const game = new Atoll.AtollGame(puzzle, saved); return [game, atollView(game, ctx)]; },
+    detail: 'Pinta el mar y deja islas del tamaño de cada número',
+    title: r => `¡Resuelto en ${clock(r.seconds)}!`,
+    note: r => sizeNote(r, Atoll.sizeFor(r.number)),
+    reveal: puzzle => [archipelago(puzzle), ''],
+    how: ['Cada número es una isla con ese número de casillas. Todo lo que no es isla es mar.',
+      'Empieza por lo seguro: un 1 ya es una isla entera, así que lo que lo rodea es mar.',
+      'El mar tiene que quedar todo unido y no puede formar bloques de 2×2.',
+      'Marca con un punto la tierra que tengas clara. Cuando una isla queda cerrada con su tamaño justo, se vuelve arena.',
+      'No hay vidas: si algo rompe las reglas, se marca en rojo. Elige «Mar» o «Tierra» y arrastra para pintar varias casillas.',
+      'Con el teclado del ordenador: flechas para moverte, espacio para pintar y X para cambiar de herramienta.',
+      'Cada tablero tiene una única solución y se llega con lógica. Cada pista suma 10 segundos en el ranking.'],
   },
 };
 
@@ -104,6 +123,7 @@ const icons = {
   }).join('')}`, 'icon'),
   mosaic: () => svg('0 0 98 98', [...'.#.#.##########.###...#..'].map((c, i) => `<rect x="${i % 5 * 20}" y="${Math.floor(i / 5) * 20}" width="17" height="17" rx="3" fill="${c === '#' ? '#E0577E' : '#E9E5F8'}"/>`).join(''), 'icon'),
   route: routeIcon,
+  atoll: atollIcon,
 };
 
 const store = {

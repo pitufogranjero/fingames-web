@@ -1,6 +1,7 @@
 // Pantalla de Mosaic: números, cuadrícula, vidas y herramientas como en las apps (MosaicBoardView.swift y MosaicGameView.swift).
 import { h, svg, button, tip } from './ui.js';
 import { FILLED, CROSS, WRONG, MAX_MISTAKES } from './mosaic.js';
+import { strokes } from './trazos.js';
 
 const cross = () => svg('0 0 100 100', '<path d="M12 12 88 88M88 12 12 88" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>', 'x');
 const HEART = 'M12 21C5 15.8 2 12.2 2 8.3 2 5.3 4.3 3 7.1 3c2 0 3.8 1.1 4.9 2.9C13.1 4.1 14.9 3 16.9 3 19.7 3 22 5.3 22 8.3c0 3.9-3 7.5-10 12.7Z';
@@ -60,53 +61,7 @@ export function mosaicView(game, ctx) {
   const finished = () => ctx.done({ hints: game.hints, undos: game.undos, mistakes: game.mistakes, solved: game.solved }, game.solved ? 700 : 1200);
   function changed() { paint(); if (game.over) finished(); else ctx.save(); }
 
-  // Tocar aplica la herramienta; arrastrar la aplica a todas las casillas por las que pasa.
-  let stroke = null;
-  const at = (x, y) => {
-    const a = cells[0].getBoundingClientRect(), z = cells.at(-1).getBoundingClientRect();
-    if (x < a.left || y < a.top || x > z.right || y > z.bottom) return -1;
-    let r = 0, c = 0;
-    for (let i = 1; i < n; i++) { if (cells[i].getBoundingClientRect().left <= x) c = i; if (cells[i * n].getBoundingClientRect().top <= y) r = i; }
-    return r * n + c;
-  };
-  const end = () => { if (!stroke) return; stroke = null; game.end(); if (!game.over) { paint(); ctx.save(); } };
-  grid.addEventListener('pointerdown', e => {
-    const i = at(e.clientX, e.clientY);
-    if (stroke || e.button !== 0 || i < 0 || game.over) return;
-    grid.setPointerCapture(e.pointerId);
-    stroke = { id: e.pointerId, x: e.clientX, y: e.clientY, last: i };
-    grid.classList.add('touch'); // el marco del foco solo se enseña con teclado
-    focusCell(i);
-    game.begin(i); changed();
-  });
-  grid.addEventListener('pointermove', e => {
-    if (!stroke || e.pointerId !== stroke.id || game.over) return;
-    const steps = Math.max(1, Math.ceil(Math.hypot(e.clientX - stroke.x, e.clientY - stroke.y) / 6));
-    let moved = false;
-    for (let s = 1; s <= steps && !game.over; s++) {
-      const i = at(stroke.x + (e.clientX - stroke.x) * s / steps, stroke.y + (e.clientY - stroke.y) * s / steps);
-      if (i >= 0 && i !== stroke.last) { stroke.last = i; game.drag(i); moved = true; }
-    }
-    stroke.x = e.clientX; stroke.y = e.clientY;
-    if (moved) changed();
-  });
-  for (const type of ['pointerup', 'pointercancel']) grid.addEventListener(type, e => { if (e.pointerId === stroke?.id) end(); });
-  // Teclado: flechas para moverse, espacio o Intro para marcar y X para cambiar de herramienta.
-  const focusCell = i => { cells.forEach((c, k) => { c.tabIndex = k === i ? 0 : -1; }); cells[i].focus({ preventScroll: true }); };
-  const tap = i => { if (game.over) return; game.begin(i); game.end(); changed(); };
-  grid.addEventListener('keydown', e => {
-    grid.classList.remove('touch');
-    const i = cells.indexOf(document.activeElement);
-    if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
-    const r = Math.floor(i / n), c = i % n;
-    const to = { ArrowUp: r > 0 && i - n, ArrowDown: r < n - 1 && i + n, ArrowLeft: c > 0 && i - 1, ArrowRight: c < n - 1 && i + 1 }[e.key];
-    if (to !== undefined) { e.preventDefault(); if (to !== false) focusCell(to); }
-    else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) tap(i); }
-    else if (e.key.toLowerCase() === 'x' && !e.repeat) { game.tool = game.tool === FILLED ? CROSS : FILLED; paint(); }
-  });
-  grid.addEventListener('focusout', e => { if (!grid.contains(e.relatedTarget)) grid.classList.remove('touch'); });
-  // Los lectores de pantalla activan con un clic sin puntero.
-  grid.addEventListener('click', e => { const i = cells.indexOf(e.target.closest('.px')); if (e.detail === 0 && !e.pointerType && i >= 0) tap(i); });
+  strokes(grid, cells, n, game, { changed, released: () => { paint(); ctx.save(); }, swap: () => { game.tool = game.tool === FILLED ? CROSS : FILLED; paint(); } });
 
   paint();
   return {
