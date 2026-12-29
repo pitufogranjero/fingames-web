@@ -3,8 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FinGames · Retos diarios en familia</title>
-<meta name="description" content="Puzles diarios para competir con tu familia y amigos. Un reto nuevo cada día.">
+<title>FinGames: pasatiempos diarios para retar a familia, amigos y compañeros</title>
+<meta name="description" content="Un puzzle de lógica o palabras cada día, el mismo para todos. Reta a tu familia, amigos o compañeros de trabajo en iPhone y Android, sin anuncios.">
+<link rel="canonical" href="https://fingames.finboard.me/">
+<meta name="apple-itunes-app" content="app-id=6841857574">
+<meta property="og:type" content="website"><meta property="og:locale" content="es_ES"><meta property="og:site_name" content="FinGames">
+<meta property="og:title" content="FinGames: pasatiempos diarios para retar a familia, amigos y compañeros"><meta property="og:description" content="Un puzzle cada día, el mismo para todos. Compite con los tuyos."><meta property="og:url" content="https://fingames.finboard.me/">
+<meta property="og:image" content="https://fingames.finboard.me/assets/og.png"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"MobileApplication","name":"FinGames","applicationCategory":"GameApplication","operatingSystem":"iOS, Android","inLanguage":"es","url":"https://fingames.finboard.me/","image":"https://fingames.finboard.me/assets/icon.png","description":"Pasatiempos diarios de lógica y palabras para retarte con familia, amigos y compañeros de trabajo.","installUrl":["https://apps.apple.com/es/app/id6841857574","https://play.google.com/store/apps/details?id=me.finboard.fingames"],"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@type":"Organization","name":"FinBoard S.L.","url":"https://finboard.me"}}</script>
 <link rel="icon" href="assets/icon.png">
 <style>
 :root{--ink:#2E3140;--muted:#6B7080;--bg:#F7F7FB;--line:#ECEEF3;--brand:#7450D2}
@@ -20,7 +26,7 @@ h1{font-size:clamp(34px,5vw,54px);line-height:1.08;margin:0 0 16px;letter-spacin
 h1 span{color:var(--brand)}
 .lead{font-size:20px;color:var(--muted);margin:0 0 28px;max-width:30em}
 .cta{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:600}
-.cta.play{background:var(--brand);padding:14px 36px;font-size:19px}
+.cta.play{background:var(--brand);padding:14px 26px;font-size:18px;margin:0 8px 8px 0}
 .soon{display:block;margin-top:10px;font-size:14px;color:var(--muted)}
 .phones{display:flex;justify-content:center}
 .phones img{width:46%;border-radius:28px;box-shadow:0 24px 48px rgba(46,49,64,.18);border:6px solid #fff}
@@ -30,6 +36,9 @@ h1 span{color:var(--brand)}
 .card b{display:block;font-size:18px;margin-bottom:6px}
 .card p{margin:0;color:var(--muted)}
 .dot{width:36px;height:36px;border-radius:10px;background:#EEE8FB;color:var(--brand);display:grid;place-items:center;font-size:18px;margin-bottom:12px}
+.juegos{padding-bottom:56px}.juegos h2{font-size:28px;margin:0 0 16px}
+.grid{list-style:none;padding:0;margin:0 0 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.grid .card{display:flex;flex-direction:column;height:100%;color:var(--muted);text-decoration:none;font-size:15px}.grid .card b{color:var(--ink);margin-bottom:2px}.grid .em{font-size:24px;line-height:1;margin-bottom:10px}
 .support{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;margin-bottom:48px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .support h2{margin:0 0 4px;font-size:22px}
 .support p{margin:0;color:var(--muted)}
@@ -43,10 +52,11 @@ footer a{color:var(--muted);margin-right:16px}
 <main class="wrap">
   <section class="hero">
     <div>
-      <h1>Un reto al día.<br><span>Para toda la familia.</span></h1>
-      <p class="lead">Puzles diarios cortos para jugar a la vez que tus amigos y familia. Comparad tiempos, mantened la racha y ved quién gana cada día.</p>
-      <a class="cta play" href="jugar/">Jugar</a>
-      <span class="soon">También en <a href="ios">App Store</a> y <a href="android">Google Play</a>. La versión web está abierta, de momento, solo a algunas personas.</span>
+      <h1>Un reto al día.<br><span>En familia, con amigos o en la oficina.</span></h1>
+      <p class="lead">Pasatiempos diarios de lógica y palabras, con el mismo tablero para todo el grupo. Comparad tiempos, mantened la racha y ved quién gana cada día.</p>
+      <a class="cta play" href="https://apps.apple.com/es/app/id6841857574">App Store</a>
+      <a class="cta play" href="https://play.google.com/store/apps/details?id=me.finboard.fingames&amp;referrer=utm_source%3Dweb%26utm_medium%3Dorganic">Google Play</a>
+      <span class="soon">También hay <a href="jugar/">versión web</a>, abierta de momento solo a algunas personas.</span>
     </div>
     <div class="phones">
       <img src="assets/04-home.png" alt="Pantalla de inicio de FinGames">
@@ -58,11 +68,16 @@ footer a{color:var(--muted);margin-right:16px}
     <div class="card"><div class="dot">●</div><b>Grupos privados</b><p>Invita a los tuyos con un código y mirad el ranking del día.</p></div>
     <div class="card"><div class="dot">▲</div><b>Sin anuncios</b><p>Sin publicidad ni seguimiento. Solo jugar.</p></div>
   </section>
-  <section class="support">
+  <!-- juegos:inicio -->
+  <section class="juegos"><h2>Los juegos</h2>
+<ul class="grid"><li><a class="card" href="juegos/regal-puzzle-coronas/"><span class="em" aria-hidden="true">👑</span><b>Regal</b><span>Una corona por fila, columna y color</span></a></li><li><a class="card" href="juegos/vault-palabra-del-dia/"><span class="em" aria-hidden="true">🔐</span><b>Vault</b><span>La palabra del día, en 6 intentos</span></a></li><li><a class="card" href="juegos/sextet-mini-sudoku-6x6/"><span class="em" aria-hidden="true">🔢</span><b>Sextet</b><span>Mini sudoku de 6×6</span></a></li><li><a class="card" href="juegos/mosaic-nonograma-diario/"><span class="em" aria-hidden="true">🧩</span><b>Mosaic</b><span>Nonograma con dibujo sorpresa</span></a></li><li><a class="card" href="juegos/route-unir-numeros/"><span class="em" aria-hidden="true">🧭</span><b>Route</b><span>Un camino que lo llena todo</span></a></li><li><a class="card" href="juegos/atoll-puzzle-islas/"><span class="em" aria-hidden="true">🏝️</span><b>Atoll</b><span>Islas y mar, a lo nurikabe</span></a></li></ul>
+  <p><a href="juegos/">Ver los 17 juegos, con reglas y trucos</a></p></section>
+  <!-- juegos:fin -->
+  <section class="support" id="soporte">
     <div><h2>Soporte</h2><p>¿Dudas, errores o sugerencias? Te respondemos por correo.</p></div>
     <a href="mailto:hello+fingames@finboard.me">hello+fingames@finboard.me</a>
   </section>
 </main>
-<footer><div class="wrap"><a href="privacidad">Privacidad</a><a href="borrar-cuenta">Borrar cuenta</a>© 2026 FinBoard</div></footer>
+<footer><div class="wrap"><a href="juegos/">Juegos</a><a href="pasatiempos-diarios/">Pasatiempos diarios</a><a href="jugar-en-familia-a-distancia/">Jugar en familia</a><a href="privacidad">Privacidad</a><a href="borrar-cuenta">Borrar cuenta</a>© 2026 FinBoard</div></footer>
 </body>
 </html>
