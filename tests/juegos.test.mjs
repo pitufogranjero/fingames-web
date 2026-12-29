@@ -6,6 +6,7 @@ import { VaultGame, evaluate, normalize } from '../jugar/vault.js';
 import * as Sudoku from '../jugar/sudoku.js';
 import * as Mosaic from '../jugar/mosaic.js';
 import * as Route from '../jugar/route.js';
+import * as Atoll from '../jugar/atoll.js';
 import { parseCode, mergeMessages, react } from '../jugar/grupos.js';
 import { weeks, playedDays, nextGoal, medalCounts } from '../jugar/ajustes.js';
 
@@ -266,4 +267,58 @@ test('Route: pistas que nunca alargan el camino y tablero resuelto', () => {
     g.begin(next); g.end();
   }
   assert.ok(crossed > 0); assert.ok(!g.canUndo);
+});
+
+const ATOLL_29 = '6:...........62...1....5.........1....'; // el del martes 29 de diciembre de 2026
+const EXAMPLE = '4:.3.1........2..2'; // el del tutorial de la app
+const atoll = (code = EXAMPLE, saved) => new Atoll.AtollGame(Atoll.fromCode(code, +code[0]), saved);
+const paint = (g, tool, ...cells) => { g.tool = tool; g.begin(cells[0]); cells.slice(1).forEach(c => g.drag(c)); g.end(); };
+
+test('Atoll: códigos válidos y solución única', () => {
+  assert.deepEqual([28, 29, 31, 33, 34, 35].map(Atoll.sizeFor), [5, 6, 7, 9, 9, 5]);
+  assert.equal(Atoll.fromCode(EXAMPLE, 4).solution.map(l => (l ? '#' : '~')).join(''), '##~#~#~~~~~###~#');
+  for (const code of [ATOLL_29, '7:2........2....1....2..........5...3...1.......1..', '9:.1.2..2.2..........2...3...........1.2.4.1..........1.....4......2......1......2.']) {
+    const p = Atoll.fromCode(code, +code[0]);
+    assert.ok(p.isSolved(p.solution), code);
+  }
+  assert.equal(Atoll.fromCode(ATOLL_29, 5), null, 'no es del tamaño del día');
+  assert.equal(Atoll.fromCode('4:2..............2', 4), null, 'varias soluciones o ninguna');
+  for (const bad of [null, '', '4:....', '4:0...............', '4:1...............', '3:1.1......']) assert.equal(Atoll.parse(bad), null, String(bad));
+});
+
+test('Atoll: trazos, deshacer y guardar', () => {
+  const g = atoll();
+  paint(g, Atoll.SEA, 1); assert.ok(!g.canUndo, 'los números no se tocan');
+  paint(g, Atoll.SEA, 2, 1, 6, 7); assert.deepEqual([g.seaPainted, g.marks[1]], [3, Atoll.LAND]);
+  paint(g, Atoll.LAND, 5, 6); assert.equal(g.marks[6], Atoll.SEA, 'arrastrar no pisa la otra herramienta');
+  paint(g, Atoll.SEA, 2, 5, 6); assert.deepEqual([g.marks[2], g.marks[5], g.marks[6]], [Atoll.EMPTY, Atoll.LAND, Atoll.EMPTY], 'borrar solo borra lo suyo');
+  g.undo(); assert.deepEqual([g.seaPainted, g.undos], [3, 1]);
+  const again = atoll(EXAMPLE, JSON.parse(JSON.stringify(g.snapshot())));
+  assert.deepEqual([again.marks, again.undos, again.undoStack.length], [g.marks, 1, 2]);
+  assert.equal(atoll(ATOLL_29, g.snapshot()).seaPainted, 0, 'otro tablero: empieza de cero');
+  assert.deepEqual([...g.islands], [3], 'el 1 rodeado de mar ya es arena');
+});
+
+test('Atoll: avisos de lo que rompe las reglas', () => {
+  const why = (sea, land = []) => { const g = atoll(); if (sea.length) paint(g, Atoll.SEA, ...sea); if (land.length) paint(g, Atoll.LAND, ...land); return g.conflicts; };
+  assert.equal(why([]).message, '');
+  assert.deepEqual([why([4, 5, 8, 9]).message, [...why([4, 5, 8, 9]).cells].sort()], ['No puede haber un bloque de mar de 2×2', [4, 5, 8, 9]]);
+  assert.equal(why([], [2]).message, 'Cada isla lleva un solo número');
+  assert.equal(why([], [0, 4, 5]).message, 'La isla del 3 tiene demasiadas casillas');
+  assert.equal(why([0, 2, 5]).message, 'La isla del 3 no puede llegar a 3');
+  assert.equal(why([6, 9, 11, 14], [10]).message, 'Hay tierra que no llega a ningún número');
+  assert.equal(why([0, 2], [4, 5]).message, 'El mar tiene que quedar unido');
+  assert.equal(why([2], [6, 7]).message, 'La isla del 1 tiene demasiadas casillas');
+});
+
+test('Atoll: las pistas llegan al final y nunca estropean nada', () => {
+  for (const code of [EXAMPLE, ATOLL_29]) {
+    const g = atoll(code), { solution, clues } = g.puzzle, wrong = solution.findIndex((l, i) => l && !clues[i]);
+    paint(g, Atoll.SEA, wrong); g.hint();
+    assert.deepEqual([g.message, g.marks[wrong], g.hinted], ['Esta casilla está mal: la dejo vacía', Atoll.EMPTY, wrong]);
+    for (let k = 0; k < 90 && !g.solved; k++) { g.hint(); assert.ok(g.marks.every((m, i) => m === Atoll.EMPTY || (m === Atoll.LAND) === solution[i])); assert.equal(g.conflicts.message, ''); }
+    assert.ok(g.solved); assert.ok(!g.marks.includes(Atoll.EMPTY));
+  }
+  const g = atoll(); paint(g, Atoll.SEA, ...[2, 4, 6, 7, 8, 9, 10, 14]);
+  assert.ok(g.solved, 'no hace falta marcar la tierra');
 });
