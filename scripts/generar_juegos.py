@@ -208,7 +208,7 @@ def cards(slugs, up):
 
 for slug, n, em, t, d, lead, reglas, trucos, faq, cap, rel in J:
     fig = f'<img class="shot" src="../../assets/juegos/{cap}.webp" alt="Partida de {n} en FinGames" width="440" height="956" loading="lazy">' if cap else ""
-    abre = "Está abierto desde el primer día." if n == "Regal" else "Se abre jugando: empiezas con Regal y vas desbloqueando el resto según los días que juegas."
+    abre = "Está abierto desde el primer día." if n in ("Regal", "Vault", "Sextet", "Mosaic") else "Se abre jugando: empiezas con cuatro juegos y vas desbloqueando el resto según los días que juegas."
     body = f'''<p class="migas"><a href="../">Juegos</a> › {n}</p>
 <article class="{'con' if cap else 'sin'}-captura"><div>
 <h1>{e(t)}</h1>
@@ -236,7 +236,7 @@ page("juegos","Juegos de lógica y palabras: reglas y trucos","Las reglas y los 
  f'''<h1>Juegos de lógica y palabras</h1>
 <p class="lead">Diecisiete juegos, un tablero nuevo al día de cada uno y el mismo para todo el mundo. Aquí tienes las reglas y los trucos.</p>
 {secs("../")}
-{cta("Juega con los tuyos","Empiezas con Regal y vas abriendo los demás según los días que juegas. Sin anuncios y sin cuenta para empezar.")}''',
+{cta("Juega con los tuyos","Empiezas con Regal, Vault, Sextet y Mosaic, y vas abriendo los demás según los días que juegas. Sin anuncios y sin cuenta para empezar.")}''',
  [crumbs(("FinGames",""),("Juegos","juegos/")),{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":i,"name":j[1],"url":f"{BASE}/juegos/{j[0]}/"} for i,j in enumerate(J,1)]}],"../")
 
 page("pasatiempos-diarios","Pasatiempos diarios: cuál elegir según el rato que tengas","Guía de pasatiempos diarios en español: lógica, números y palabras. Qué tipo te va más y cómo convertirlo en una costumbre que dure.",
