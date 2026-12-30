@@ -310,6 +310,12 @@ dialog.panel{box-shadow:0 12px 40px #2e314066}
 .actions.three .btn{padding-inline:6px}
 .picture.whole{display:block}.picture svg{display:block;width:150px;height:150px}
 
+/* Plots */
+.plots-board{width:min(100%,calc(100dvh - 330px));padding:10px;border-radius:26px}
+.plots{aspect-ratio:1;border-radius:6px;touch-action:none;cursor:pointer}
+.plots svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.plots:focus-visible{outline-offset:6px}
+
 /* Atoll. --s: lado de una casilla, del que salen los grosores. */
 .atoll-board{width:min(100%,calc(100dvh - 392px));padding:12px}.atoll-board.big{padding:10px}
 .atoll{--gap:3px;container-type:inline-size;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:var(--gap);touch-action:none}
