@@ -7,6 +7,7 @@ import * as Sudoku from '../jugar/sudoku.js';
 import * as Mosaic from '../jugar/mosaic.js';
 import * as Route from '../jugar/route.js';
 import * as Atoll from '../jugar/atoll.js';
+import * as Plots from '../jugar/plots.js';
 import { parseCode, mergeMessages, react } from '../jugar/grupos.js';
 import { weeks, playedDays, nextGoal, medalCounts } from '../jugar/ajustes.js';
 
@@ -321,4 +322,54 @@ test('Atoll: las pistas llegan al final y nunca estropean nada', () => {
   }
   const g = atoll(); paint(g, Atoll.SEA, ...[2, 4, 6, 7, 8, 9, 10, 14]);
   assert.ok(g.solved, 'no hace falta marcar la tierra');
+});
+
+const PLOTS_30 = '6:....4..4.......8...4..8.4......22...'; // el del miércoles 30 de diciembre de 2026
+const FIELD = '4:4...2.6.4.......'; // el del tutorial de la app
+const plots = (code = FIELD, saved) => new Plots.PlotsGame(Plots.fromCode(code, +code[0]), saved);
+
+test('Plots: códigos válidos y solución única', () => {
+  assert.deepEqual([28, 29, 30, 31, 32, 33, 34].map(Plots.sizeFor), [5, 6, 6, 7, 7, 8, 8]);
+  const p = Plots.fromCode(FIELD, 4);
+  assert.deepEqual(p.solution.map(String).sort(), ['0,0,0,3', '1,0,1,1', '1,2,3,3', '2,0,3,1']);
+  assert.deepEqual(p.shapes, { 0: 'wide', 4: 'wide', 6: 'tall', 8: 'square' });
+  for (const code of [PLOTS_30, '5:.4..2...........65.6....2', '7:.....2....c.2.........8...4.............c25....2.', '8:..c4..4.....................8.6.2..8........3....3...3..3...2.6.']) {
+    const q = Plots.fromCode(code, +code[0]);
+    assert.ok(q.isSolution(q.solution), code);
+  }
+  assert.equal(Plots.fromCode(PLOTS_30, 5), null, 'no es del tamaño del día');
+  assert.equal(Plots.fromCode('4:8..............8', 4), null, 'varias soluciones');
+  for (const bad of [null, '', '4:4...', '4:0...............', '4:4...............', '3:9........', '4:G...............']) assert.equal(Plots.parse(bad), null, String(bad));
+});
+
+test('Plots: marcar, pisar, borrar, deshacer y guardar', () => {
+  const g = plots();
+  g.draw(3, 0); assert.deepEqual(g.plots, [[0, 0, 0, 3]], 'en cualquier dirección');
+  g.draw(3, 0); assert.equal(g.undoStack.length, 1, 'repetir no cuenta');
+  g.draw(15, 15); assert.equal(g.undoStack.length, 1, 'tocar fuera de una parcela no hace nada');
+  g.draw(4, 5); g.draw(1, 9); assert.deepEqual(g.plots, [[0, 1, 2, 1]], 'quita las que pisa');
+  g.draw(5, 5); assert.deepEqual(g.plots, []);
+  g.undo(); g.undo(); assert.deepEqual([g.plots, g.undos, g.covered], [[[0, 0, 0, 3], [1, 0, 1, 1]], 2, 6]);
+  const again = plots(FIELD, JSON.parse(JSON.stringify(g.snapshot())));
+  assert.deepEqual([again.plots, again.undos, again.undoStack.length], [g.plots, 2, 2]);
+  assert.deepEqual(plots(PLOTS_30, g.snapshot()).plots, [], 'otro tablero: empieza de cero');
+  assert.deepEqual(plots(FIELD, { code: FIELD, plots: [[0, 0, 0, 9]] }).plots, [], 'una parcela fuera del tablero no vale');
+});
+
+test('Plots: parcelas que no cuadran', () => {
+  const wrong = (a, b) => { const g = plots(); g.draw(a, b); return g.wrong.length === 1; };
+  assert.ok(!wrong(0, 3)); assert.ok(!wrong(12, 13), 'sin número todavía no está mal');
+  assert.ok(wrong(0, 4), 'dos números'); assert.ok(wrong(4, 9), 'dos números'); assert.ok(wrong(0, 2), 'tamaño');
+  assert.ok(wrong(8, 11), 'tamaño bueno, forma mala');
+});
+
+test('Plots: las pistas arreglan lo que está mal y llegan al final', () => {
+  const g = plots(); g.draw(4, 9); g.hint();
+  assert.equal(g.hints, 1); assert.deepEqual(g.wrong, []); assert.equal(g.plots.length, 1);
+  for (const code of [FIELD, PLOTS_30]) {
+    const k = plots(code), total = k.puzzle.solution.length;
+    for (let i = 0; i < total; i++) { assert.ok(!k.solved); k.hint(); }
+    assert.ok(k.solved); assert.equal(k.hints, total);
+    k.hint(); k.undo(); k.draw(0, 0); assert.ok(k.solved && k.hints === total, 'resuelto, ya no cambia');
+  }
 });

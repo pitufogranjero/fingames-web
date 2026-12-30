@@ -1,13 +1,5 @@
 // Pantalla de Sextet: mismo tablero, herramientas y teclado que en las apps (NonetBoardView.swift).
-import { h, svg, tip } from './ui.js';
-
-const ICONS = {
-  undo: '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
-  erase: '<path d="M9 5h12v14H9l-6-7zM12 9l5 6M17 9l-5 6"/>',
-  notes: '<path d="m4 20 1-5L16 4l4 4L9 19zM14 6l4 4"/>',
-  hint: '<path d="M9 18h6M10 21h4M8 15a7 7 0 1 1 8 0z"/>',
-  reset: '<path d="M4 4v6h6M4.5 10A8 8 0 1 1 4 14"/>',
-};
+import { h, tip, tool } from './ui.js';
 
 export function sudokuView(game, ctx) {
   const n = game.size, { boxes, peers } = game.puzzle, digits = Array.from({ length: n }, (_, i) => i + 1);
@@ -16,7 +8,6 @@ export function sudokuView(game, ctx) {
   board.style.setProperty('--across', n / 3);
   const message = tip(`Del 1 al ${n} en cada fila, columna y bloque,`, 'sin repetir.');
   const act = f => () => { f(); changed(); };
-  const tool = (icon, label, onclick) => h('button', { type: 'button', class: 'tool', onclick }, svg('0 0 24 24', ICONS[icon]), h('span', {}, label));
   const undo = tool('undo', 'Deshacer', act(() => game.undo())), erase = tool('erase', 'Borrar', act(() => game.erase()));
   const notes = tool('notes', 'Notas: no', act(() => { game.notesMode = !game.notesMode; })), hint = tool('hint', 'Pista', act(() => game.hint()));
   const reset = tool('reset', 'Reiniciar', () => { if (confirm('¿Empezar de cero? Se borran todas las cifras y notas que has puesto. El tiempo sigue corriendo.')) act(() => game.reset())(); });

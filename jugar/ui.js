@@ -18,6 +18,16 @@ export function svg(viewBox, inner, cls = '') {
 export const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export const button = (label, onclick, cls = '', props = {}) => h('button', { type: 'button', class: `btn ${cls}`, onclick, ...props }, label);
 
+const TOOLS = {
+  undo: '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  erase: '<path d="M9 5h12v14H9l-6-7zM12 9l5 6M17 9l-5 6"/>',
+  notes: '<path d="m4 20 1-5L16 4l4 4L9 19zM14 6l4 4"/>',
+  hint: '<path d="M9 18h6M10 21h4M8 15a7 7 0 1 1 8 0z"/>',
+  reset: '<path d="M4 4v6h6M4.5 10A8 8 0 1 1 4 14"/>',
+};
+/** Botón de herramienta con icono (GameToolButton en iOS). */
+export const tool = (icon, label, onclick) => h('button', { type: 'button', class: 'tool', onclick }, svg('0 0 24 24', TOOLS[icon]), h('span', {}, label));
+
 /** Zona de encima del tablero: las reglas, o un aviso (choque o pista) mientras lo haya, como en las apps. */
 export function tip(...rules) {
   const el = h('p', { class: 'tip', 'aria-live': 'polite' });

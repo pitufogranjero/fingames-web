@@ -10,6 +10,8 @@ import * as Route from './route.js';
 import { routeView, routeIcon, solvedPicture } from './route-vista.js';
 import * as Atoll from './atoll.js';
 import { atollView, atollIcon, archipelago } from './atoll-vista.js';
+import * as Plots from './plots.js';
+import { plotsView, plotsIcon, garden } from './plots-vista.js';
 import { h, svg, button, clock, tip, glyph, avatar, share, COLORS } from './ui.js';
 import { groupsScreen, groupScreen, chatScreen, myGroups } from './grupos.js';
 import { settingsScreen, medalsScreen, aboutScreen } from './ajustes.js';
@@ -96,6 +98,21 @@ const GAMES = {
       'Con el teclado del ordenador: flechas para moverte, espacio para pintar y X para cambiar de herramienta.',
       'Cada tablero tiene una única solución y se llega con lógica. Cada pista suma 10 segundos en el ranking.'],
   },
+  plots: {
+    name: 'Plots', emoji: '🌱', columns: 'plots_code',
+    puzzle: (day, number) => Plots.fromCode(day.plots_code, Plots.sizeFor(number)),
+    play: (puzzle, saved, ctx) => { const game = new Plots.PlotsGame(puzzle, saved); return [game, plotsView(game, ctx)]; },
+    detail: 'Reparte el huerto en parcelas del tamaño de cada número',
+    title: r => `¡Resuelto en ${clock(r.seconds)}!`,
+    note: r => sizeNote(r, Plots.sizeFor(r.number)),
+    reveal: puzzle => [garden(puzzle), ''],
+    how: ['Arrastra de una casilla a otra para marcar una parcela rectangular.',
+      'Cada parcela lleva un solo número, que dice cuántas casillas tiene. La etiqueta dice su forma: cuadrada, apaisada o alargada.',
+      'Si no cuadra, se marca en rojo. Tócala para borrarla o usa Deshacer.',
+      'Cubre todo el tablero sin huecos y listo.',
+      'Con el teclado del ordenador: espacio en una esquina, flechas hasta la contraria y espacio otra vez.',
+      'No hay vidas: tómate tu tiempo. Cada tablero tiene una única solución y se llega con lógica. Cada pista suma 20 segundos en el ranking.'],
+  },
 };
 
 let me = null;          // { id, alias, admin }
@@ -124,6 +141,7 @@ const icons = {
   mosaic: () => svg('0 0 98 98', [...'.#.#.##########.###...#..'].map((c, i) => `<rect x="${i % 5 * 20}" y="${Math.floor(i / 5) * 20}" width="17" height="17" rx="3" fill="${c === '#' ? '#E0577E' : '#E9E5F8'}"/>`).join(''), 'icon'),
   route: routeIcon,
   atoll: atollIcon,
+  plots: plotsIcon,
 };
 
 const store = {
