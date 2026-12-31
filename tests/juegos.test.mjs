@@ -8,6 +8,7 @@ import * as Mosaic from '../jugar/mosaic.js';
 import * as Route from '../jugar/route.js';
 import * as Atoll from '../jugar/atoll.js';
 import * as Plots from '../jugar/plots.js';
+import * as Twine from '../jugar/twine.js';
 import { parseCode, mergeMessages, react } from '../jugar/grupos.js';
 import { weeks, playedDays, nextGoal, medalCounts } from '../jugar/ajustes.js';
 
@@ -372,4 +373,46 @@ test('Plots: las pistas arreglan lo que está mal y llegan al final', () => {
     assert.ok(k.solved); assert.equal(k.hints, total);
     k.hint(); k.undo(); k.draw(0, 0); assert.ok(k.solved && k.hints === total, 'resuelto, ya no cambia');
   }
+});
+
+const BEADS = '4x4:CASAASEMLAPAUNOT|0-1-2-3,7-6-5-4,8-12-13-9,10-11-15-14'; // el del tutorial de la app: CASA, MESA, LUNA y PATO
+const twine = (code = BEADS, saved) => new Twine.TwineGame(Twine.parse(code), saved);
+const trace = (g, ...cells) => { g.begin(cells[0]); cells.slice(1).forEach(c => g.extend(c)); g.end(); };
+
+test('Twine: códigos y tamaños', () => {
+  assert.deepEqual([28, 29, 30, 31, 32, 33, 34].map(n => Twine.dimensionsFor(n).join('x')), ['4x4', '5x4', '5x4', '5x5', '5x5', '6x5', '6x5']);
+  const p = Twine.fromCode(BEADS, [4, 4]);
+  assert.deepEqual(p.paths.map(q => p.word(q)), ['CASA', 'MESA', 'LUNA', 'PATO']);
+  assert.ok(Twine.fromCode('5x5:PENCLATTNIAQEICEUELONSEÑO|0-5-6-1-2-7-12,3-4-9-8-13-14-19,10-11-16-17-18,15-20-21-22-23-24', [5, 5]), 'con Ñ');
+  assert.equal(Twine.fromCode(BEADS, [5, 4]), null, 'no es del tamaño del día');
+  for (const bad of [null, '', BEADS.toLowerCase(), BEADS.replace('10-11', '10-9'), BEADS.replace('0-1-2-3,', ''), BEADS.replace('0-1-2-3', '0-2-1-3'), BEADS.replace('CASA', 'CAS')]) assert.equal(Twine.parse(bad), null, String(bad));
+});
+
+test('Twine: trazar, volver atrás, soltar, deshacer y guardar', () => {
+  const g = twine();
+  g.begin(0); [1, 5, 1, 2, 11, 3].forEach(c => g.extend(c)); assert.deepEqual(g.trace, [0, 1, 2, 3], 'vuelve atrás y no salta');
+  g.end(); assert.deepEqual([g.found, g.trace], [[[0, 1, 2, 3]], []]);
+  trace(g, 6, 5, 4); assert.equal(g.found.length, 1, 'no es una palabra escondida');
+  g.begin(7); g.extend(3); assert.deepEqual(g.trace, [7], 'no pisa una palabra enhebrada'); g.cancel();
+  g.begin(3); g.extend(7); assert.deepEqual(g.trace, [3], 'ni sale de ella'); g.cancel();
+  trace(g, 0, 4); assert.equal(g.found.length, 0, 'soltarla: un toque, aunque el dedo se mueva');
+  g.undo(); assert.deepEqual([g.found.length, g.undos], [1, 1]);
+  trace(g, 7, 6, 5, 4);
+  const again = twine(BEADS, JSON.parse(JSON.stringify(g.snapshot())));
+  assert.deepEqual([again.found, again.undos, again.undoStack.length], [g.found, 1, 2]);
+  assert.equal(twine(BEADS, { code: BEADS, found: [[0, 1, 5]] }).found.length, 0);
+  trace(g, 8, 12, 13, 9); trace(g, 10, 11, 15, 14); assert.ok(g.solved);
+  g.undo(); assert.ok(g.solved, 'resuelto, ya no cambia');
+});
+
+test('Twine: solo vale el camino de la solución', () => {
+  const g = twine(); trace(g, 0, 4, 5, 1); assert.equal(g.found.length, 0, 'CASA o parecida por otro camino');
+});
+
+test('Twine: las pistas destapan primero los comienzos y luego la letra siguiente', () => {
+  const g = twine(); trace(g, 0, 1, 2, 3);
+  for (let i = 0; i < 4; i++) g.hint();
+  assert.deepEqual([[...g.hinted], g.hints], [[7, 8, 10, 6], 4]);
+  while (g.canHint) g.hint();
+  assert.equal(g.hinted.size, 12); g.hint(); assert.equal(g.hints, 12); assert.equal(g.found.length, 1, 'no enhebra nada');
 });

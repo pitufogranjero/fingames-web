@@ -12,12 +12,14 @@ import * as Atoll from './atoll.js';
 import { atollView, atollIcon, archipelago } from './atoll-vista.js';
 import * as Plots from './plots.js';
 import { plotsView, plotsIcon, garden } from './plots-vista.js';
+import * as Twine from './twine.js';
+import { twineView, twineIcon, woven } from './twine-vista.js';
 import { h, svg, button, clock, tip, glyph, avatar, share, COLORS } from './ui.js';
 import { groupsScreen, groupScreen, chatScreen, myGroups } from './grupos.js';
 import { settingsScreen, medalsScreen, aboutScreen } from './ajustes.js';
 
 const root = document.getElementById('app');
-const sizeNote = (r, n) => ` · ${n}×${n}${isClean(r) ? ' · sin ayudas ✦' : r.hints ? ` · ${r.hints} ${r.hints === 1 ? 'pista' : 'pistas'}` : ''}`;
+const sizeNote = (r, rows, columns = rows) => ` · ${rows}×${columns}${isClean(r) ? ' · sin ayudas ✦' : r.hints ? ` · ${r.hints} ${r.hints === 1 ? 'pista' : 'pistas'}` : ''}`;
 // En el orden en que se desbloquean en las apps. `columns`: lo que lee de daily_calendar; `puzzle` devuelve null si ese día no hay.
 const GAMES = {
   regal: {
@@ -113,6 +115,21 @@ const GAMES = {
       'Con el teclado del ordenador: espacio en una esquina, flechas hasta la contraria y espacio otra vez.',
       'No hay vidas: tómate tu tiempo. Cada tablero tiene una única solución y se llega con lógica. Cada pista suma 20 segundos en el ranking.'],
   },
+  twine: {
+    name: 'Twine', emoji: '🧵', columns: 'twine_code',
+    puzzle: (day, number) => Twine.fromCode(day.twine_code, Twine.dimensionsFor(number)),
+    play: (puzzle, saved, ctx) => { const game = new Twine.TwineGame(puzzle, saved); return [game, twineView(game, ctx)]; },
+    detail: 'Enhebra las palabras escondidas usando todas las letras',
+    title: r => `¡Resuelto en ${clock(r.seconds)}!`,
+    note: r => sizeNote(r, ...Twine.dimensionsFor(r.number)),
+    reveal: puzzle => [woven(puzzle), ''],
+    how: ['Arrastra por letras vecinas (arriba, abajo o a los lados) para formar una palabra.',
+      'Si es una de las palabras escondidas, se queda enhebrada con su color.',
+      'Arriba ves cuántas palabras faltan y cuántas letras tiene cada una. Toca una palabra para soltarla.',
+      'Usa todas las letras, cada una en una sola palabra, y listo.',
+      'Con el teclado del ordenador: espacio en la primera letra, flechas por la palabra y espacio al acabar.',
+      'No hay vidas: tómate tu tiempo. Las palabras son comunes, en español y sin tildes. La pista marca dónde empieza una palabra y suma 15 segundos en el ranking.'],
+  },
 };
 
 let me = null;          // { id, alias, admin }
@@ -142,6 +159,7 @@ const icons = {
   route: routeIcon,
   atoll: atollIcon,
   plots: plotsIcon,
+  twine: twineIcon,
 };
 
 const store = {
