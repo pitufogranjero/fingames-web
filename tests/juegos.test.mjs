@@ -9,6 +9,7 @@ import * as Route from '../jugar/route.js';
 import * as Atoll from '../jugar/atoll.js';
 import * as Plots from '../jugar/plots.js';
 import * as Twine from '../jugar/twine.js';
+import * as Meld from '../jugar/meld.js';
 import { parseCode, mergeMessages, react } from '../jugar/grupos.js';
 import { weeks, playedDays, nextGoal, medalCounts } from '../jugar/ajustes.js';
 
@@ -415,4 +416,42 @@ test('Twine: las pistas destapan primero los comienzos y luego la letra siguient
   assert.deepEqual([[...g.hinted], g.hints], [[7, 8, 10, 6], 4]);
   while (g.canHint) g.hint();
   assert.equal(g.hinted.size, 12); g.hint(); assert.equal(g.hints, 12); assert.equal(g.found.length, 1, 'no enhebra nada');
+});
+
+const MELD_32 = '5:0,0,16,16,0,0,4,4,4,4,0,0,4,2,2,0,0,2,1,1,0,0,2,1,1'; // el del viernes 1 de enero de 2027
+const DROPS = '3:2,2,4,0,0,8,0,0,0'; // el del tutorial de la app
+const meld = (code = DROPS, saved) => new Meld.MeldGame(Meld.parse(code), saved);
+
+test('Meld: códigos, tamaños y solución', () => {
+  assert.deepEqual([28, 29, 30, 31, 32, 33, 34].map(Meld.sizeFor), [4, 5, 5, 5, 5, 6, 6]);
+  assert.equal(Meld.fromCode(MELD_32, 5).total, 64);
+  assert.equal(Meld.fromCode(MELD_32, 4), null, 'no es del tamaño del día');
+  assert.equal(Meld.fromCode('3:2,0,2,0,0,0,0,0,0', 3), null, 'sin solución');
+  for (const bad of [null, '', '3:2,2', '3:2,0,0,0,0,0,0,0,0', '3:2,2,x,0,0,0,0,0,0', '9:1,1', '3:2,2,4,0,,8,0,0,0']) assert.equal(Meld.parse(bad), null, String(bad));
+});
+
+test('Meld: fundir, tocar, deshacer y guardar', () => {
+  const g = meld();
+  for (const [a, b] of [[1, 2], [0, 0], [0, 3], [3, 0], [0, 8]]) assert.ok(!g.merge(a, b), `${a}→${b}`);
+  assert.ok(!g.canUndo);
+  g.tap(0); assert.equal(g.selected, 0); g.tap(0); assert.equal(g.selected, -1);
+  g.tap(0); g.tap(2); assert.equal(g.selected, 2, 'no es igual: pasa a ser la elegida'); g.tap(4); assert.equal(g.selected, -1, 'vacía');
+  g.tap(0); g.tap(1); assert.deepEqual([g.values.slice(0, 3), g.lastMerge, g.left], [[0, 4, 4], 1, 3]);
+  g.undo(); assert.deepEqual([g.values, g.undos, g.lastMerge], [g.puzzle.values, 1, -1]);
+  g.merge(0, 1); g.merge(1, 2);
+  const again = meld(DROPS, JSON.parse(JSON.stringify(g.snapshot())));
+  assert.deepEqual([again.values, again.undos, again.undoStack.length], [g.values, 1, 2]);
+  assert.equal(meld(DROPS, { code: DROPS, values: [0, 0, 0, 0, 0, 0, 0, 0, 2] }).left, 4, 'no conserva la suma');
+  g.merge(2, 5); assert.ok(g.solved); assert.equal(g.values[5], 16);
+  g.undo(); assert.ok(g.solved, 'resuelto, ya no cambia');
+});
+
+test('Meld: sin salida, la pista vuelve al último punto bueno', () => {
+  const g = meld(); g.merge(1, 0); assert.ok(g.stuck);
+  g.hint(); assert.deepEqual([g.values, g.hints, g.undos, g.stuck], [g.puzzle.values, 1, 0, false]);
+  for (const code of [DROPS, MELD_32]) {
+    const k = meld(code), total = k.left - 1;
+    for (let i = 0; i < total; i++) { assert.ok(!k.solved); k.hint(); }
+    assert.ok(k.solved); assert.equal(k.hints, total);
+  }
 });
