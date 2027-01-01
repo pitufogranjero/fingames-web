@@ -14,6 +14,8 @@ import * as Plots from './plots.js';
 import { plotsView, plotsIcon, garden } from './plots-vista.js';
 import * as Twine from './twine.js';
 import { twineView, twineIcon, woven } from './twine-vista.js';
+import * as Meld from './meld.js';
+import { meldView, meldIcon, drops } from './meld-vista.js';
 import { h, svg, button, clock, tip, glyph, avatar, share, COLORS } from './ui.js';
 import { groupsScreen, groupScreen, chatScreen, myGroups } from './grupos.js';
 import { settingsScreen, medalsScreen, aboutScreen } from './ajustes.js';
@@ -130,6 +132,21 @@ const GAMES = {
       'Con el teclado del ordenador: espacio en la primera letra, flechas por la palabra y espacio al acabar.',
       'No hay vidas: tómate tu tiempo. Las palabras son comunes, en español y sin tildes. La pista marca dónde empieza una palabra y suma 15 segundos en el ranking.'],
   },
+  meld: {
+    name: 'Meld', emoji: '💧', columns: 'meld_code',
+    puzzle: (day, number) => Meld.fromCode(day.meld_code, Meld.sizeFor(number)),
+    play: (puzzle, saved, ctx) => { const game = new Meld.MeldGame(puzzle, saved); return [game, meldView(game, ctx)]; },
+    detail: 'Funde gotas iguales hasta que solo quede una',
+    title: r => `¡Resuelto en ${clock(r.seconds)}!`,
+    note: r => sizeNote(r, Meld.sizeFor(r.number)),
+    reveal: puzzle => [drops(puzzle), ''],
+    how: ['Arrastra una gota sobre una vecina igual (arriba, abajo o a los lados).',
+      'Se funden en su suma donde la sueltas. La casilla que dejas queda vacía para siempre.',
+      'Piensa el orden: una gota sin pareja al lado se queda atascada.',
+      'Deja una sola gota y listo.',
+      'Toca una gota y luego su vecina si prefieres no arrastrar. Con el teclado del ordenador: flechas para moverte y espacio para elegirlas.',
+      'No hay vidas: si te quedas sin movimientos, deshaz. La pista hace la siguiente fusión buena, o te devuelve al último punto con salida, y suma 30 segundos en el ranking.'],
+  },
 };
 
 let me = null;          // { id, alias, admin }
@@ -160,6 +177,7 @@ const icons = {
   atoll: atollIcon,
   plots: plotsIcon,
   twine: twineIcon,
+  meld: meldIcon,
 };
 
 const store = {
