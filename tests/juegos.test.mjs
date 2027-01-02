@@ -10,6 +10,7 @@ import * as Atoll from '../jugar/atoll.js';
 import * as Plots from '../jugar/plots.js';
 import * as Twine from '../jugar/twine.js';
 import * as Meld from '../jugar/meld.js';
+import * as Duo from '../jugar/duo.js';
 import { parseCode, mergeMessages, react } from '../jugar/grupos.js';
 import { weeks, playedDays, nextGoal, medalCounts } from '../jugar/ajustes.js';
 
@@ -453,5 +454,39 @@ test('Meld: sin salida, la pista vuelve al último punto bueno', () => {
     const k = meld(code), total = k.left - 1;
     for (let i = 0; i < total; i++) { assert.ok(!k.solved); k.hint(); }
     assert.ok(k.solved); assert.equal(k.hints, total);
+  }
+});
+
+const DUO_35 = '6:..LL............S..S.....S......L..L|LSLLSSLLSSLSSLSLSLSSLSLLLSSLLSSLLSSL'; // el del lunes 4 de enero de 2027
+const SKY = '4:S..S..S..S..L..S|SLLSLSSLSSLLLLSS'; // el del tutorial de la app
+const duo = (code = SKY, saved) => new Duo.DuoGame(Duo.parse(code), saved);
+
+test('Duo: códigos y tamaños', () => {
+  assert.deepEqual([28, 29, 30, 31, 32, 33, 34].map(Duo.sizeFor), [6, 6, 6, 8, 8, 8, 8]);
+  assert.equal(Duo.fromCode(DUO_35, 6).size, 6);
+  assert.equal(Duo.fromCode(DUO_35, 8), null, 'no es del tamaño del día');
+  for (const bad of [null, '', SKY.slice(0, -1), SKY.replace('4:S', '4:L'), SKY.replace('|SL', '|LS'), SKY.replace('4:', '5:'), SKY.replace('|', '')]) assert.equal(Duo.parse(bad), null, String(bad));
+});
+
+test('Duo: tocar, avisos, deshacer y guardar', () => {
+  const g = duo();
+  g.tap(0); assert.ok(!g.canUndo, 'las del principio no se tocan');
+  g.tap(1); assert.equal(g.cells[1], Duo.SUN); assert.deepEqual([...g.conflicts].sort(), [0, 1, 3], 'sobran soles');
+  g.tap(2); assert.deepEqual([...g.conflicts].filter(i => i < 4).sort(), [0, 1, 2, 3], 'tres seguidos');
+  g.tap(2); g.tap(1); assert.deepEqual([g.cells[1], g.cells[2], g.conflicts.size], [Duo.MOON, Duo.MOON, 0]);
+  g.tap(1); assert.equal(g.cells[1], Duo.EMPTY);
+  g.undo(); assert.deepEqual([g.cells[1], g.undos], [Duo.MOON, 1]);
+  const again = duo(SKY, JSON.parse(JSON.stringify(g.snapshot())));
+  assert.deepEqual([again.cells, again.undos, again.undoStack.length], [g.cells, 1, 4]);
+  assert.deepEqual(duo(SKY, { code: SKY, cells: Array(16).fill(1) }).cells, duo().cells, 'cambia las del principio: empieza de cero');
+});
+
+test('Duo: la pista vacía lo que está mal y luego completa', () => {
+  const g = duo(); g.tap(1); g.hint(); assert.deepEqual([g.cells[1], g.hints], [Duo.EMPTY, 1]);
+  for (const code of [SKY, DUO_35]) {
+    const k = duo(code), total = k.cells.filter(v => !v).length;
+    for (let i = 0; i < total; i++) { assert.ok(!k.solved); k.hint(); assert.equal(k.conflicts.size, 0); }
+    assert.ok(k.solved); assert.equal(k.hints, total);
+    k.hint(); k.undo(); k.tap(1); assert.ok(k.solved && k.hints === total, 'resuelto, ya no cambia');
   }
 });
