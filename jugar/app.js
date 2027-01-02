@@ -16,6 +16,8 @@ import * as Twine from './twine.js';
 import { twineView, twineIcon, woven } from './twine-vista.js';
 import * as Meld from './meld.js';
 import { meldView, meldIcon, drops } from './meld-vista.js';
+import * as Duo from './duo.js';
+import { duoView, duoIcon, sky } from './duo-vista.js';
 import { h, svg, button, clock, tip, glyph, avatar, share, COLORS } from './ui.js';
 import { groupsScreen, groupScreen, chatScreen, myGroups } from './grupos.js';
 import { settingsScreen, medalsScreen, aboutScreen } from './ajustes.js';
@@ -147,6 +149,20 @@ const GAMES = {
       'Toca una gota y luego su vecina si prefieres no arrastrar. Con el teclado del ordenador: flechas para moverte y espacio para elegirlas.',
       'No hay vidas: si te quedas sin movimientos, deshaz. La pista hace la siguiente fusión buena, o te devuelve al último punto con salida, y suma 30 segundos en el ranking.'],
   },
+  duo: {
+    name: 'Duo', emoji: '☀️', columns: 'duo_code',
+    puzzle: (day, number) => Duo.fromCode(day.duo_code, Duo.sizeFor(number)),
+    play: (puzzle, saved, ctx) => { const game = new Duo.DuoGame(puzzle, saved); return [game, duoView(game, ctx)]; },
+    detail: 'Soles y lunas a partes iguales, nunca tres seguidos',
+    title: r => `¡Resuelto en ${clock(r.seconds)}!`,
+    note: r => sizeNote(r, Duo.sizeFor(r.number)),
+    reveal: puzzle => [sky(puzzle), ''],
+    how: ['Toca una casilla para poner un sol; otra vez, una luna; otra vez, vacía.',
+      'Cada fila y columna lleva mitad soles y mitad lunas, y nunca tres iguales seguidos.',
+      'Rellena todo el tablero y listo.',
+      'Con el teclado del ordenador: flechas para moverte y espacio para cambiar la casilla.',
+      'No hay vidas: tómate tu tiempo. Cada tablero tiene una única solución y se llega con lógica. Cada pista suma 10 segundos en el ranking.'],
+  },
 };
 
 let me = null;          // { id, alias, admin }
@@ -178,6 +194,7 @@ const icons = {
   plots: plotsIcon,
   twine: twineIcon,
   meld: meldIcon,
+  duo: duoIcon,
 };
 
 const store = {
